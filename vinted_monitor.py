@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Monitor annunci su Vinted e Subito (MacBook Pro 16", iPad Pro 11" M4/M5).
+Monitor annunci su Vinted, Subito ed eBay (MacBook Pro 16", iPad Pro 11" M4/M5).
 
 Uso:
     python3 vinted_monitor.py            # un solo controllo (per launchd/cron)
@@ -32,6 +32,10 @@ from curl_cffi import requests
 DOMAIN = "https://www.vinted.it"
 SUBITO_URL = "https://www.subito.it/annunci-italia/vendita/informatica/"  # tutta Italia
 CERCA_SU_SUBITO = True  # metti False per disattivare Subito
+# eBay (API ufficiale): solo "Compralo Subito", usato + ricondizionato, "appena messi in vendita".
+# Richiede i secrets EBAY_CLIENT_ID e EBAY_CLIENT_SECRET; senza, eBay viene saltato.
+CERCA_SU_EBAY = True
+EBAY_CONDIZIONI = "2000|2010|2020|2030|2500|3000"  # ricondizionati (vari gradi) + usato
 
 # Esclusioni comuni a tutte le ricerche (regex sul titolo in minuscolo)
 ESCLUDI_SEMPRE = [r"\bcerco\b", r"\bcompro\b"]
@@ -230,6 +234,77 @@ def cerca_subito(sessione, ric: dict) -> list:
     return items
 
 
+def _testo(frammento_html: str) -> str:
+    return html.unescape(re.sub(r"<[^>]+>", " ", frammento_html)).strip()
+
+
+class EbayAPI:
+    """Accesso all'API ufficiale di eBay (Browse API) con le credenziali dell'app."""
+    BASE = "https://api.ebay.com"
+
+    def __init__(self, sessione) -> None:
+        self.s = sessione
+        self.token = None
+
+    @staticmethod
+    def configurata() -> bool:
+        return bool(os.getenv("EBAY_CLIENT_ID") and os.getenv("EBAY_CLIENT_SECRET"))
+
+    def _token(self) -> str:
+        if self.token:
+            return self.token
+        import base64
+        cred = base64.b64encode(
+            f"{os.getenv('EBAY_CLIENT_ID')}:{os.getenv('EBAY_CLIENT_SECRET')}".encode()).decode()
+        r = self.s.post(self.BASE + "/identity/v1/oauth2/token", timeout=30,
+                        headers={"Authorization": f"Basic {cred}",
+                                 "Content-Type": "application/x-www-form-urlencoded"},
+                        data="grant_type=client_credentials&scope=https%3A%2F%2Fapi.ebay.com%2Foauth%2Fapi_scope")
+        r.raise_for_status()
+        self.token = r.json()["access_token"]
+        return self.token
+
+    def _get(self, path: str, params=None) -> dict:
+        r = self.s.get(self.BASE + path, params=params, timeout=30,
+                       headers={"Authorization": f"Bearer {self._token()}",
+                                "X-EBAY-C-MARKETPLACE-ID": "EBAY_IT",
+                                "Accept-Language": "it-IT"})
+        r.raise_for_status()
+        return r.json()
+
+    def cerca(self, ric: dict) -> list:
+        filtro = (f"price:[{ric['min']}..{ric['max']}],priceCurrency:EUR,"
+                  f"buyingOptions:{{FIXED_PRICE}},conditionIds:{{{EBAY_CONDIZIONI}}}")
+        dati = self._get("/buy/browse/v1/item_summary/search",
+                         {"q": ric["cerca_subito"], "sort": "newlyListed", "limit": 100, "filter": filtro})
+        items = []
+        for it in dati.get("itemSummaries", []):
+            if "FIXED_PRICE" not in (it.get("buyingOptions") or ["FIXED_PRICE"]):
+                continue
+            num = it.get("legacyItemId") or it["itemId"].split("|")[1]
+            luogo = it.get("itemLocation") or {}
+            items.append({
+                "id": "e" + str(num),
+                "api_id": it["itemId"],
+                "title": it.get("title", ""),
+                "price": str((it.get("price") or {}).get("value", "0")),
+                "url": f"https://www.ebay.it/itm/{num}",
+                "dove": luogo.get("city") or luogo.get("country", ""),
+            })
+        return items
+
+    def descrizione(self, item: dict) -> str:
+        dati = self._get("/buy/browse/v1/item/" + requests_quote(item["api_id"]))
+        testo = (dati.get("shortDescription") or "") + " " + (dati.get("description") or "")
+        testo = re.sub(r"<(script|style)[^>]*>.*?</\1>", " ", testo, flags=re.S | re.I)
+        return re.sub(r"\s+", " ", _testo(testo))
+
+
+def requests_quote(s: str) -> str:
+    from urllib.parse import quote
+    return quote(s, safe="")
+
+
 def prezzo(item: dict) -> float:
     try:
         return float(item.get("price"))
@@ -297,7 +372,7 @@ def esamina(ric: dict, fonte: str, items: list, seen: list, visti: set, test: bo
     # vengono solo memorizzati, così non arrivano decine di notifiche insieme.
     marker = f"#init:{ric['nome']}:{fonte}"
     silenzioso = marker not in visti
-    if silenzioso and ric is RICERCHE[0]:
+    if silenzioso and ric is RICERCHE[0] and fonte in ("Vinted", "Subito"):
         # compatibilità: la ricerca MacBook era già attiva prima di questa versione
         prefisso_subito = fonte == "Subito"
         if any(isinstance(x, int) != prefisso_subito and not str(x).startswith("#") for x in seen):
@@ -364,6 +439,7 @@ def controllo(v: Vinted, seen: list, test: bool) -> None:
     visti = set(seen)
     riepilogo = []
     errori_vinted = 0
+    ebay = EbayAPI(v.s)
 
     for ric in RICERCHE:
         # Vinted
@@ -388,6 +464,17 @@ def controllo(v: Vinted, seen: list, test: bool) -> None:
             except Exception as e:
                 log(f"Errore Subito ({ric['nome']}): {e}")
                 riepilogo.append(f"{ric['nome']} – Subito: errore ({e})")
+        # eBay (API ufficiale): se fallisce lo segnala, ma non fa fallire l'esecuzione
+        if CERCA_SU_EBAY and EbayAPI.configurata():
+            try:
+                items_e = ebay.cerca(ric)
+                per_url = {it["url"]: it for it in items_e}
+                n = esamina(ric, "eBay", items_e, seen, visti, test,
+                            lambda url: ebay.descrizione(per_url[url]))
+                riepilogo.append(f"{ric['nome']} – eBay: {len(items_e)} letti, {n} nuovi")
+            except Exception as e:
+                log(f"Errore eBay ({ric['nome']}): {e}")
+                riepilogo.append(f"{ric['nome']} – eBay: errore ({e})")
         time.sleep(random.uniform(2, 5))  # piccola pausa tra una ricerca e l'altra
 
     if not test:
