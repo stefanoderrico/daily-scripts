@@ -62,6 +62,68 @@ MACBOOK_ALTRE_MISURE = [
     r"mac\s*book\s*pro\s*(m\s*[1-5]\s*(pro|max)?\s*)?1[345]\b",  # "macbook pro 13", "macbook pro m1 14"
     r"\ba(1706|1708|1989|2159|2251|2289|2338|2442|2779|2918|2992)\b",  # codici modello 13"/14"
 ]
+# ── Filtri anti-truffa (per ora usati solo dalla ricerca PS5 Pro) ──
+# Controllati su titolo + descrizione, in italiano, inglese, francese, tedesco, spagnolo, portoghese.
+# BASE: segnali quasi sempre di truffa/fuffa, usati su tutte le fonti (anche Subito).
+ANTI_TRUFFA_BASE = [
+    # vende solo la foto
+    r"\bs[oó]l[oa]\s+(la\s+|le\s+|una\s+|un'|delle\s+)?fot[oa]\b", r"\b(foto|immagine|stampa)\s+stampat[ao]", r"\bprinted\s+(photo|picture|image)", r"\b(photo|image)\s+imprim[ée]e",
+    r"\bgedruckte[sn]?\s+(foto|bild)", r"\b(foto|imagen)\s+impres[ao]", r"\b(foto|imagem)\s+impress[ao]", r"\b(only|just)\s+(a\s+|the\s+)?(photo|picture|image)s?\b",
+    r"\b(photo|picture)\s+only\b", r"\bnur\s+(das\s+|ein\s+|die\s+)?(foto|bild)(s|er)?\b", r"\b(seulement|uniquement)\s+(la\s+|les\s+|une\s+|des\s+)?photos?\b",
+    r"\bvends?\s+(que|seulement|uniquement)\s+(la\s+|les\s+|une\s+|des\s+)?photos?\b",
+    r"\bs[oó]lo\s+(la\s+|una\s+)?imagen\b", r"\bapenas\s+(a\s+|uma\s+)?fotos?\b", r"\bnon\s+(verr[àa]|viene|sar[àa])\s+spedit[ao]",
+    # dichiara che non vende la console ("NON È LA PS5 PRO"), ma non "non è la PS5 slim/normale"
+    r"\bnon\s+[èe]\s+(la\s+|una\s+)?(ps\s*5|playstation(\s*5)?|console)(?!\s*(slim|normale|base|standard|fat|liscia|digital))",
+    r"\b(is\s+)?not\s+(a|the)\s+(ps\s*5|playstation(\s*5)?|console)(?!\s*(slim|standard|base|fat|digital))",
+    r"\bce\s+n'?\s*est\s+pas\s+(la|une)\s+(ps\s*5|playstation|console)", r"\b(nicht|keine)\s+(die\s+)?(ps\s*5|playstation|konsole)\b",
+    r"\bno\s+es\s+(la|una)\s+(ps\s*5|playstation|consola)",
+    # bonifico
+    r"\bbonific", r"\bvirement", r"[üu]berweisung", r"\btransferencia", r"\b(bank|wire)\s*transfer", r"\biban\b",
+    # chi cerca invece di vendere
+    r"\bcerc(o|hiamo)\b", r"\bcompro\b", r"\b(re)?cherche\b", r"\bach[eè]te\b", r"\bbusco\b", r"\bsuche\b",
+    r"\blooking\s+for\b", r"\bwtb\b", r"\bprocuro\b",
+    # truffa
+    r"\btruff[ae]\b", r"\bscams?\b", r"\barnaques?\b", r"\bbetrug\b", r"\bestafas?\b", r"\bfraudes?\b",
+    # whatsapp
+    r"whats\s*app", r"\bwa\.me\b",
+    # scrivere / contattare prima (o in privato)
+    r"\b(scriv|contatt)\w*\s+(\w+\s+){0,3}(prima|in\s+privato)\b", r"\bprima\s+di\s+(acquist|compr)",
+    r"\b(contact|write|message|text|dm)\s+me\s+(first|before|privately)\b",
+    r"\b(écri|ecri|contact)\w*[\s-]+moi\s+(avant|en\s+priv)", r"\b(schreib|kontaktier)\w*\s+mir\s+(vorher|zuerst|privat)",
+    r"\b(escr[ií]b|contact|habl)\w*me\s+(antes|por\s+privado)",
+]
+# COMPLETO: in più, segnali di pagamento o contatto fuori piattaforma (Vinted ed eBay)
+ANTI_TRUFFA_COMPLETO = ANTI_TRUFFA_BASE + [
+    r"\bpay\s*pal\b", r"\beneba\b", r"\brevolut\b", r"\bpostepay\b", r"\bsatispay\b", r"\bricarica\b",
+    r"\bamici\s+e\s+parenti\b", r"\bfriends\s*(and|&)\s*family\b", r"\btelegram\b",
+    r"\bno\s+payment\s+(through|via|on)\b", r"\b(non|no)\s+(uso|utilizzo|accetto|passo\s+(da|per))\s+(il\s+)?(sistema|pagamento)",
+    r"\bfuori\s+(da\s+)?(vinted|ebay|piattaforma)", r"\bsenza\s+(passare\s+(da|per)\s+)?(vinted|ebay)",
+    r"\b(not|no)\s+(through|via)\s+(vinted|ebay|the\s+(system|platform))", r"\bhors\s+(de\s+)?vinted",
+    r"\bohne\s+vinted", r"\bfuera\s+de\s+vinted",
+    r"\b(vendita|ordine|acquisto)\s+((verr|sar)[àa]\s+)?annullat",
+    # deposito / acconto pagato a parte
+    r"\bdeposit[oi]?\b", r"\bacconto\b", r"\bcaparra\b", r"\banticipo\s+di\b", r"\bpagamento\s+anticipat",
+    r"\bdown\s*payment\b", r"\bacompte\b", r"\banzahlung\b", r"\bdep[óo]sito\b", r"\bse[ñn]al\b",
+]
+# Concorsi / giveaway (solo Vinted): "PS5 Pro in palio, segui il profilo e metti mi piace"
+CONCORSI = [
+    r"\bconcors[oi]\b", r"\bin\s+palio\b", r"\bestrazion[ei]\b", r"\bsorteggi[oa]\b", r"\blotteri[ae]\b",
+    r"\bvinc(i|ere|ita)\b", r"\bsegui(te)?\s+(il\s+|la\s+)?(mio\s+)?(profilo|pagina|account)",
+    r"\bmett(i|ete)\s+(un\s+)?mi\s*piace", r"\blascia(te)?\s+(un\s+)?(mi\s*piace|like|cuore)",
+    r"\bgive\s*aways?\b", r"\bcontests?\b", r"\braffles?\b", r"\bsweepstakes?\b", r"\b(to\s+)?win\b",
+    r"\bfollow\s+(me|my|the|our)\b", r"\blike\s+(this|the)\s+(post|ad|item|listing)\b",
+    r"\bconcours\b", r"\b[àa]\s+gagner\b", r"\btirage\s+au\s+sort\b", r"\babonne[zr]?[\s-]+(vous|toi)\b",
+    r"\bgewinnspiel", r"\bverlosung", r"\bzu\s+gewinnen\b", r"\bfolg(t|e)\s+(mir|uns)\b",
+    r"\bsorteo\b", r"\bconcurso\b", r"\bsorteio\b", r"\bpassatempo\b", r"\bs[ií]gue(me|nos)\b",
+]
+
+# Lingue "normali" per un annuncio sui siti europei (codici di Google Translate).
+# Una descrizione lunga in un'altra lingua (es. afar, somalo) è un trucco tipico delle truffe:
+# l'avviso "vendo solo la foto" scritto in modo che quasi nessuno lo capisca.
+LINGUE_OK = {"it", "en", "fr", "de", "es", "pt", "nl", "pl", "cs", "sk", "lt", "lv", "et", "fi", "sv",
+             "da", "no", "hu", "ro", "el", "hr", "sl", "bg", "ga", "lb", "mt", "ca", "gl", "eu", "uk", "ru"}
+MIN_PAROLE_LINGUA = 5   # sotto questa lunghezza il rilevamento della lingua non è affidabile
+
 RICERCHE = [
     {
         "nome": "MacBook Pro 16",
@@ -132,7 +194,16 @@ RICERCHE = [
         # Su Vinted cerca solo nella categoria "Console" (niente controller,
         # accessori o annunci-truffa che vendono "la foto" della console)
         "vinted_categoria": 3025,
-        "min": 50, "max": 500,
+        "min": 100, "max": 500,
+        # filtri anti-truffa su titolo + descrizione, diversi per fonte
+        # traduce la descrizione in italiano e applica i filtri anche alla traduzione;
+        # scarta le descrizioni scritte in lingue insolite (vedi LINGUE_OK)
+        "traduci_descrizione": True,
+        # descrizioni piene di hashtag o lunghissime: tipiche degli annunci-truffa (solo Vinted)
+        "limiti_descrizione": {"Vinted": {"hashtag": 15, "caratteri": 2000}},
+        "anti_truffa": {"Vinted": ANTI_TRUFFA_COMPLETO + CONCORSI,
+                        "eBay": ANTI_TRUFFA_COMPLETO,
+                        "Subito": ANTI_TRUFFA_BASE},
         "richiedi": [r"(\bps\s*5|play\s*station\s*5)", r"(\bpro\b|ps\s*5\s*pro\b)"],   # anche "PS5Pro"
         "almeno_una": [],
         "escludi": [
@@ -150,7 +221,7 @@ RICERCHE = [
             # lettore disco
             r"|lettor[ei]|disc\s*drives?|lecteurs?|lector(es)?|laufwerke?|leitor(es)?"
             # cover e custodie
-            r"|covers?|custodi[ae]|cases?|housses?|[ée]tuis?|coques?|fundas?|h[üu]llen?|capas?"
+            r"|covers?|copertur[ae]|scocc(a|he)|pannell[oi]|faceplates?|plates?|custodi[ae]|cases?|housses?|[ée]tuis?|coques?|fundas?|h[üu]llen?|capas?"
             r"|skins?|stickers?|adesivi"
             # supporti
             r"|support[oi]?|supports|stands?|basi?|bases|soportes?|suportes?|halterung(en)?|st[äa]nder"
@@ -312,6 +383,31 @@ def cerca_subito(sessione, ric: dict) -> list:
     return items
 
 
+def traduci(testo: str) -> tuple:
+    """Traduce in italiano con Google Translate (servizio gratuito non ufficiale).
+    Ritorna (traduzione, lingua rilevata). Se non riesce ritorna ("", None)."""
+    # toglie gli hashtag (riempitivo) e traduce fino a ~4500 caratteri, a blocchi da 1500
+    testo = re.sub(r"\s+", " ", re.sub(r"#\w+", " ", testo or "")).strip()[:4500]
+    if not testo:
+        return "", None
+    try:
+        traduzioni, lingua = [], None
+        for i in range(0, len(testo), 1500):
+            r = requests.get("https://translate.googleapis.com/translate_a/single",
+                             params={"client": "gtx", "sl": "auto", "tl": "it", "dt": "t",
+                                     "q": testo[i:i + 1500]},
+                             timeout=15)
+            r.raise_for_status()
+            dati = r.json()
+            traduzioni.append("".join(parte[0] for parte in (dati[0] or []) if parte and parte[0]))
+            if lingua is None and len(dati) > 2 and isinstance(dati[2], str):
+                lingua = dati[2]
+        return " ".join(traduzioni), lingua
+    except Exception as e:
+        log(f"Traduzione non riuscita: {e}")
+        return "", None
+
+
 def _testo(frammento_html: str) -> str:
     return html.unescape(re.sub(r"<[^>]+>", " ", frammento_html)).strip()
 
@@ -450,7 +546,7 @@ def controlli_descrizione(it: dict, ric: dict, fonte: str, motivo, leggi_descriz
     """Controlli sulla descrizione (solo quando servono, per non appesantire)."""
     if not ((motivo == MODELLO_NON_INDICATO and ric.get("cerca_in_descrizione"))
             or motivo == SOPRA_SOGLIA
-            or (motivo is None and ric.get("regole_descrizione"))):
+            or (motivo is None and (ric.get("regole_descrizione") or ric.get("anti_truffa", {}).get(fonte)))):
         return motivo
     try:
         if "descrizione" not in it:
@@ -472,6 +568,30 @@ def controlli_descrizione(it: dict, ric: dict, fonte: str, motivo, leggi_descriz
                 motivo = f"descrizione cita '{m.group(0)}'"
                 log(f"Scartato {ric['nome']} ({fonte}): {it.get('title')} – {motivo} – {it['url']}")
                 break
+        # filtri anti-truffa (titolo + descrizione)
+        if motivo is None and ric.get("anti_truffa", {}).get(fonte):
+            testo = f"{it.get('title', '')}\n{desc}"
+            limiti = ric.get("limiti_descrizione", {}).get(fonte)
+            if limiti:
+                n_hashtag = len(re.findall(r"#\w+", desc))
+                if n_hashtag > limiti.get("hashtag", 10**9):
+                    motivo = f"possibile truffa: {n_hashtag} hashtag nella descrizione"
+                elif len(desc) > limiti.get("caratteri", 10**9):
+                    motivo = f"possibile truffa: descrizione molto lunga ({len(desc)} caratteri)"
+                if motivo:
+                    log(f"Scartato {ric['nome']} ({fonte}): {it.get('title')} – {motivo} – {it['url']}")
+            if motivo is None and ric.get("traduci_descrizione") and desc.strip():
+                traduzione, lingua = traduci(desc)
+                testo += "\n" + traduzione
+                if lingua and lingua.lower() not in LINGUE_OK and len(desc.split()) >= MIN_PAROLE_LINGUA:
+                    motivo = f"possibile truffa: descrizione in lingua insolita ({lingua})"
+                    log(f"Scartato {ric['nome']} ({fonte}): {it.get('title')} – {motivo} – {it['url']}")
+            for rx in ric.get("anti_truffa", {}).get(fonte, []) if motivo is None else []:
+                m = re.search(rx, testo, re.I)
+                if m:
+                    motivo = f"possibile truffa: '{m.group(0).strip()}'"
+                    log(f"Scartato {ric['nome']} ({fonte}): {it.get('title')} – {motivo} – {it['url']}")
+                    break
     except Exception as e:
         log(f"Impossibile leggere la descrizione di {it['url']}: {e}")
     return motivo
@@ -590,6 +710,8 @@ def controllo(v: Vinted, seen: list, test: bool, prezzi: dict) -> None:
         # Gli avvii automatici da cron-job.org passano riepilogo=false e restano silenziosi.
         if (os.getenv("GITHUB_EVENT_NAME") == "workflow_dispatch"
                 and os.getenv("RIEPILOGO", "true").lower() != "false"):
+            trad, lingua = traduci("Bonjour, je vends ma console")
+            testo += "\nTraduzione automatica: " + (f"ok ({lingua} → it)" if trad else "non disponibile")
             notifica("✅ Monitor attivo", f"Controllo manuale completato.\n{testo}",
                      "https://github.com/" + os.getenv("GITHUB_REPOSITORY", "") + "/actions")
 
