@@ -300,9 +300,10 @@ RICERCHE = [
         "min_fonte": {"Vinted": 275},   # su Vinted sotto i 275 € sono quasi tutte truffe
         "normalizza_testo": True,       # vedi normalizza()
         "escludi_titolo_fonte": {"Vinted": ESCLUDI_TITOLO_PS5_VINTED},
-        # su Vinted solo annunci in italiano; in altre lingue solo da venditori con
-        # almeno 10 recensioni e media di almeno 4,5 stelle
-        "solo_italiano": {"Vinted": {"recensioni": 10, "stelle": 4.5}},
+        # su Vinted: annunci in italiano solo da venditori con almeno 7 recensioni e 4 stelle di media;
+        # in altre lingue solo da venditori con almeno 10 recensioni e 4,5 stelle
+        "solo_italiano": {"Vinted": {"recensioni": 10, "stelle": 4.5,
+                                     "italiano": {"recensioni": 7, "stelle": 4.0}}},
         # filtri anti-truffa su titolo + descrizione, diversi per fonte
         # traduce la descrizione in italiano e applica i filtri anche alla traduzione;
         # scarta le descrizioni scritte in lingue insolite (vedi LINGUE_OK)
@@ -739,14 +740,16 @@ def controlli_descrizione(it: dict, ric: dict, fonte: str, motivo, leggi_descriz
                     motivo = f"possibile truffa: '{m.group(0).strip()}'"
                     log(f"Scartato {ric['nome']} ({fonte}): {it.get('title')} – {motivo} – {it['url']}")
                     break
-        # solo annunci in italiano, oppure venditori con buone recensioni (PS5 Pro su Vinted)
+        # venditori con abbastanza recensioni buone; più severo per gli annunci non in italiano (PS5 Pro su Vinted)
         regola = ric.get("solo_italiano", {}).get(fonte)
-        if motivo is None and regola and lingua_annuncio(it.get("title", ""), desc, lingua) == "altra":
+        if motivo is None and regola:
+            straniero = lingua_annuncio(it.get("title", ""), desc, lingua) == "altra"
+            soglia = regola if straniero else regola["italiano"]
             n, media = VENDITORI.get(it["url"]) or (0, 0.0)
-            stelle = media * 5
-            if n < regola["recensioni"] or stelle < regola["stelle"]:
-                motivo = (f"annuncio non in italiano ({lingua or 'stima'}), venditore con "
-                          f"{n} recensioni e {stelle:.1f} stelle")
+            stelle = round(media * 5, 2)   # evita errori di arrotondamento (0.8 → 4.0)
+            if n < soglia["recensioni"] or stelle < soglia["stelle"]:
+                lingua_txt = f"non in italiano ({lingua or 'stima'})" if straniero else "in italiano"
+                motivo = f"annuncio {lingua_txt}, venditore con {n} recensioni e {stelle:.1f} stelle"
                 log(f"Scartato {ric['nome']} ({fonte}): {it.get('title')} – {motivo} – {it['url']}")
     except Exception as e:
         log(f"Impossibile leggere la descrizione di {it['url']}: {e}")
