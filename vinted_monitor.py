@@ -178,6 +178,49 @@ LINGUE_OK = {"it", "en", "fr", "de", "es", "pt", "nl", "pl", "cs", "sk", "lt", "
              "da", "no", "hu", "ro", "el", "hr", "sl", "bg", "ga", "lb", "mt", "ca", "gl", "eu", "uk", "ru"}
 MIN_PAROLE_LINGUA = 5   # sotto questa lunghezza il rilevamento della lingua non è affidabile
 
+# Riconoscimento di riserva della lingua (quando Google Traduttore non risponde o il testo è corto):
+# parole frequenti che esistono solo in italiano, e parole frequenti delle altre lingue europee.
+PAROLE_IT = {
+    "il", "lo", "gli", "di", "della", "delle", "dello", "dei", "alla", "nella", "nel", "è", "che", "sono",
+    "nuova", "nuovo", "usata", "usato", "perfette", "perfetta", "perfetto", "condizioni", "ottime", "ottima",
+    "ottimo", "scatola", "originale", "completa", "completo", "funzionante", "funziona", "garanzia",
+    "spedizione", "prezzo", "trattabile", "anche", "più", "pochissimo", "poco", "tutto", "ancora", "cavi",
+    "cavo", "regalo", "comprata", "acquistata", "mesi", "anno", "mai", "sempre", "già", "giochi", "gioco",
+    "lettore", "perché", "ritiro", "vendita", "pari", "imballo", "scontrino", "fattura",
+}
+PAROLE_ALTRE = {
+    # francese
+    "je", "vends", "avec", "très", "état", "bon", "manette", "neuf", "neuve", "jamais", "pour", "sans",
+    "boîte", "est", "les", "des", "et", "une", "du", "au", "mon",
+    # inglese
+    "the", "and", "with", "selling", "for", "condition", "new", "used", "box", "only", "great", "my", "is",
+    # tedesco
+    "und", "mit", "der", "die", "das", "ist", "neu", "zustand", "verkaufe", "nur", "sehr", "gut",
+    # spagnolo / portoghese
+    "el", "los", "las", "y", "muy", "nuevo", "estado", "caja", "sin", "mando", "perfecto", "não", "caixa",
+    "comando", "muito", "leitor", "com", "em", "de",
+    # olandese / polacco
+    "en", "met", "nieuw", "goed", "staat", "verkoop", "i", "z", "w", "stan", "nowa", "sprzedam",
+}
+
+
+def lingua_annuncio(titolo: str, desc: str, lingua_google: str | None) -> str | None:
+    """'it' se l'annuncio è scritto in italiano, 'altra' se in un'altra lingua,
+    None se il testo è troppo corto per dirlo (es. solo "PS5 Pro")."""
+    if lingua_google and len((desc or "").split()) >= MIN_PAROLE_LINGUA:
+        return "it" if lingua_google.lower() == "it" else "altra"
+    parole = re.findall(r"[^\W\d_]+", normalizza(f"{titolo} {desc}").lower())
+    n_it = sum(p in PAROLE_IT for p in parole)
+    n_altre = sum(p in PAROLE_ALTRE for p in parole)
+    if n_it > n_altre:
+        return "it"
+    if n_altre > n_it:
+        return "altra"
+    return None
+
+# Venditori letti dalla pagina dell'annuncio Vinted: url -> (numero recensioni, media 0-1)
+VENDITORI: dict = {}
+
 RICERCHE = [
     {
         "nome": "MacBook Pro 16",
@@ -193,7 +236,8 @@ RICERCHE = [
         "richiedi": [r"mac\s*bo+c?k"],          # accetta anche "mac book", "macboock"
         "almeno_una": [],
         "escludi": [
-            r"\b201[5-9]\b", r"\b2020\b",            # anni pre-2021
+            r"\b201[5-9]\b", r"\b202[01]\b",         # anni pre-2022 (nel 2021 solo M1 Pro/Max)
+            r"\bm\s*1(?!\d)",                        # chip M1 (Pro e Max compresi)
             r"\bintel\b", r"\bi[579]\b",             # processori Intel
             r"\bair\b",                              # MacBook Air
             r"\bneo\b", r"\ba1[5-9]\b",               # MacBook Neo (chip A18 ecc.)
@@ -214,6 +258,10 @@ RICERCHE = [
                 "salva": [r"\bm\s*[1-5]\b", r"apple\s*silicon"],
             },
         ],
+        # chip: niente M1, M2 solo con più di 32 GB di RAM, M3/M4/M5 sì (vedi motivo_chip)
+        "controllo_chip": True,
+        # su Vinted solo venditori con almeno 7 recensioni e almeno 4,5 stelle di media
+        "venditore_minimo": {"Vinted": {"recensioni": 7, "stelle": 4.5}},
     },
     {
         "nome": "iPad Pro 11 M4/M5",
@@ -257,6 +305,10 @@ RICERCHE = [
         "min_fonte": {"Vinted": 275},   # su Vinted sotto i 275 € sono quasi tutte truffe
         "normalizza_testo": True,       # vedi normalizza()
         "escludi_titolo_fonte": {"Vinted": ESCLUDI_TITOLO_PS5_VINTED},
+        # su Vinted: annunci in italiano solo da venditori con almeno 7 recensioni e 4 stelle di media;
+        # in altre lingue solo da venditori con almeno 10 recensioni e 4,5 stelle
+        "solo_italiano": {"Vinted": {"recensioni": 10, "stelle": 4.5,
+                                     "italiano": {"recensioni": 7, "stelle": 4.0}}},
         # filtri anti-truffa su titolo + descrizione, diversi per fonte
         # traduce la descrizione in italiano e applica i filtri anche alla traduzione;
         # scarta le descrizioni scritte in lingue insolite (vedi LINGUE_OK)
@@ -380,6 +432,9 @@ class Vinted:
         """Scarica la pagina dell'annuncio e ne estrae la descrizione."""
         r = self.s.get(url, timeout=30)
         r.raise_for_status()
+        # recensioni del venditore (media da 0 a 1: 0.98 = 4,9 stelle)
+        v = re.search(r'\\?"feedback_count\\?":(\d+),\\?"feedback_reputation\\?":([\d.]+)', r.text)
+        VENDITORI[url] = (int(v.group(1)), float(v.group(2))) if v else None
         m = re.search(r'"description":"((?:[^"\\]|\\.)*)"', r.text)
         if m:
             try:
@@ -560,6 +615,38 @@ def minimo(ric: dict, fonte: str | None) -> float:
     return ric.get("min_fonte", {}).get(fonte, ric["min"])
 
 
+# ── Chip dei MacBook (titolo + descrizione) ──
+CHIP_RX = r"\bm\s*([1-5])(?!\d)"     # M1…M5, anche "M2Pro", "m 3 max"
+RAM_OLTRE_32 = [r"\b(36|48|64|96|128)\s*gb\b", r"\bram\s*:?\s*(36|48|64|96|128)\b"]
+
+
+def motivo_chip(titolo: str, desc: str):
+    """MacBook: niente M1 (né 2021), M2 solo con più di 32 GB di RAM, M3/M4/M5 sempre.
+    Se il chip non è scritto né nel titolo né nella descrizione, l'annuncio è scartato."""
+    testo = f"{titolo}\n{desc}"
+    chips = [int(c) for c in re.findall(CHIP_RX, titolo, re.I)] or \
+            [int(c) for c in re.findall(CHIP_RX, desc, re.I)]
+    if not chips:
+        if re.search(r"\b2021\b", testo):
+            return "2021 (solo M1 Pro/Max)"
+        return "chip non indicato"
+    chip = max(chips)   # se ne cita più di uno (es. "meglio del mio vecchio M1"), conta il più recente
+    if chip == 1:
+        return "chip M1"
+    if chip == 2 and not any(re.search(rx, testo, re.I) for rx in RAM_OLTRE_32):
+        return "M2 senza più di 32 GB di RAM"
+    return None
+
+
+def motivo_venditore(url: str, soglia: dict):
+    """Scarta se il venditore Vinted ha troppe poche recensioni o una media troppo bassa."""
+    n, media = VENDITORI.get(url) or (0, 0.0)
+    stelle = round(media * 5, 2)
+    if n < soglia["recensioni"] or stelle < soglia["stelle"]:
+        return f"venditore con {n} recensioni e {stelle:.1f} stelle"
+    return None
+
+
 def motivo_esclusione(item: dict, ric: dict, fonte: str | None = None):
     """Ritorna il motivo per cui l'annuncio è scartato, oppure None se passa."""
     titolo = (item.get("title") or "").lower()
@@ -635,6 +722,7 @@ def controlli_descrizione(it: dict, ric: dict, fonte: str, motivo, leggi_descriz
             or motivo == SOPRA_SOGLIA
             or (motivo is None and (ric.get("regole_descrizione") or ric.get("anti_truffa", {}).get(fonte)))):
         return motivo
+    lingua = None
     try:
         if "descrizione" not in it:
             it["descrizione"] = leggi_descrizione(it["url"])
@@ -655,6 +743,17 @@ def controlli_descrizione(it: dict, ric: dict, fonte: str, motivo, leggi_descriz
                 motivo = f"descrizione cita '{m.group(0)}'"
                 log(f"Scartato {ric['nome']} ({fonte}): {it.get('title')} – {motivo} – {it['url']}")
                 break
+        # chip (MacBook)
+        if motivo is None and ric.get("controllo_chip"):
+            motivo = motivo_chip(it.get("title", ""), desc)
+            if motivo:
+                log(f"Scartato {ric['nome']} ({fonte}): {it.get('title')} – {motivo} – {it['url']}")
+        # recensioni del venditore (MacBook su Vinted)
+        soglia_venditore = ric.get("venditore_minimo", {}).get(fonte)
+        if motivo is None and soglia_venditore:
+            motivo = motivo_venditore(it["url"], soglia_venditore)
+            if motivo:
+                log(f"Scartato {ric['nome']} ({fonte}): {it.get('title')} – {motivo} – {it['url']}")
         # filtri anti-truffa (titolo + descrizione)
         if motivo is None and ric.get("anti_truffa", {}).get(fonte):
             testo = f"{it.get('title', '')}\n{desc}"
@@ -689,6 +788,17 @@ def controlli_descrizione(it: dict, ric: dict, fonte: str, motivo, leggi_descriz
                     motivo = f"possibile truffa: '{m.group(0).strip()}'"
                     log(f"Scartato {ric['nome']} ({fonte}): {it.get('title')} – {motivo} – {it['url']}")
                     break
+        # venditori con abbastanza recensioni buone; più severo per gli annunci non in italiano (PS5 Pro su Vinted)
+        regola = ric.get("solo_italiano", {}).get(fonte)
+        if motivo is None and regola:
+            straniero = lingua_annuncio(it.get("title", ""), desc, lingua) == "altra"
+            soglia = regola if straniero else regola["italiano"]
+            n, media = VENDITORI.get(it["url"]) or (0, 0.0)
+            stelle = round(media * 5, 2)   # evita errori di arrotondamento (0.8 → 4.0)
+            if n < soglia["recensioni"] or stelle < soglia["stelle"]:
+                lingua_txt = f"non in italiano ({lingua or 'stima'})" if straniero else "in italiano"
+                motivo = f"annuncio {lingua_txt}, venditore con {n} recensioni e {stelle:.1f} stelle"
+                log(f"Scartato {ric['nome']} ({fonte}): {it.get('title')} – {motivo} – {it['url']}")
     except Exception as e:
         log(f"Impossibile leggere la descrizione di {it['url']}: {e}")
     return motivo
