@@ -178,6 +178,49 @@ LINGUE_OK = {"it", "en", "fr", "de", "es", "pt", "nl", "pl", "cs", "sk", "lt", "
              "da", "no", "hu", "ro", "el", "hr", "sl", "bg", "ga", "lb", "mt", "ca", "gl", "eu", "uk", "ru"}
 MIN_PAROLE_LINGUA = 5   # sotto questa lunghezza il rilevamento della lingua non è affidabile
 
+# Riconoscimento di riserva della lingua (quando Google Traduttore non risponde o il testo è corto):
+# parole frequenti che esistono solo in italiano, e parole frequenti delle altre lingue europee.
+PAROLE_IT = {
+    "il", "lo", "gli", "di", "della", "delle", "dello", "dei", "alla", "nella", "nel", "è", "che", "sono",
+    "nuova", "nuovo", "usata", "usato", "perfette", "perfetta", "perfetto", "condizioni", "ottime", "ottima",
+    "ottimo", "scatola", "originale", "completa", "completo", "funzionante", "funziona", "garanzia",
+    "spedizione", "prezzo", "trattabile", "anche", "più", "pochissimo", "poco", "tutto", "ancora", "cavi",
+    "cavo", "regalo", "comprata", "acquistata", "mesi", "anno", "mai", "sempre", "già", "giochi", "gioco",
+    "lettore", "perché", "ritiro", "vendita", "pari", "imballo", "scontrino", "fattura",
+}
+PAROLE_ALTRE = {
+    # francese
+    "je", "vends", "avec", "très", "état", "bon", "manette", "neuf", "neuve", "jamais", "pour", "sans",
+    "boîte", "est", "les", "des", "et", "une", "du", "au", "mon",
+    # inglese
+    "the", "and", "with", "selling", "for", "condition", "new", "used", "box", "only", "great", "my", "is",
+    # tedesco
+    "und", "mit", "der", "die", "das", "ist", "neu", "zustand", "verkaufe", "nur", "sehr", "gut",
+    # spagnolo / portoghese
+    "el", "los", "las", "y", "muy", "nuevo", "estado", "caja", "sin", "mando", "perfecto", "não", "caixa",
+    "comando", "muito", "leitor", "com", "em", "de",
+    # olandese / polacco
+    "en", "met", "nieuw", "goed", "staat", "verkoop", "i", "z", "w", "stan", "nowa", "sprzedam",
+}
+
+
+def lingua_annuncio(titolo: str, desc: str, lingua_google: str | None) -> str | None:
+    """'it' se l'annuncio è scritto in italiano, 'altra' se in un'altra lingua,
+    None se il testo è troppo corto per dirlo (es. solo "PS5 Pro")."""
+    if lingua_google and len((desc or "").split()) >= MIN_PAROLE_LINGUA:
+        return "it" if lingua_google.lower() == "it" else "altra"
+    parole = re.findall(r"[^\W\d_]+", normalizza(f"{titolo} {desc}").lower())
+    n_it = sum(p in PAROLE_IT for p in parole)
+    n_altre = sum(p in PAROLE_ALTRE for p in parole)
+    if n_it > n_altre:
+        return "it"
+    if n_altre > n_it:
+        return "altra"
+    return None
+
+# Venditori letti dalla pagina dell'annuncio Vinted: url -> (numero recensioni, media 0-1)
+VENDITORI: dict = {}
+
 RICERCHE = [
     {
         "nome": "MacBook Pro 16",
@@ -257,6 +300,9 @@ RICERCHE = [
         "min_fonte": {"Vinted": 275},   # su Vinted sotto i 275 € sono quasi tutte truffe
         "normalizza_testo": True,       # vedi normalizza()
         "escludi_titolo_fonte": {"Vinted": ESCLUDI_TITOLO_PS5_VINTED},
+        # su Vinted solo annunci in italiano; in altre lingue solo da venditori con
+        # almeno 10 recensioni e media di almeno 4,5 stelle
+        "solo_italiano": {"Vinted": {"recensioni": 10, "stelle": 4.5}},
         # filtri anti-truffa su titolo + descrizione, diversi per fonte
         # traduce la descrizione in italiano e applica i filtri anche alla traduzione;
         # scarta le descrizioni scritte in lingue insolite (vedi LINGUE_OK)
@@ -380,6 +426,9 @@ class Vinted:
         """Scarica la pagina dell'annuncio e ne estrae la descrizione."""
         r = self.s.get(url, timeout=30)
         r.raise_for_status()
+        # recensioni del venditore (media da 0 a 1: 0.98 = 4,9 stelle)
+        v = re.search(r'\\?"feedback_count\\?":(\d+),\\?"feedback_reputation\\?":([\d.]+)', r.text)
+        VENDITORI[url] = (int(v.group(1)), float(v.group(2))) if v else None
         m = re.search(r'"description":"((?:[^"\\]|\\.)*)"', r.text)
         if m:
             try:
@@ -635,6 +684,7 @@ def controlli_descrizione(it: dict, ric: dict, fonte: str, motivo, leggi_descriz
             or motivo == SOPRA_SOGLIA
             or (motivo is None and (ric.get("regole_descrizione") or ric.get("anti_truffa", {}).get(fonte)))):
         return motivo
+    lingua = None
     try:
         if "descrizione" not in it:
             it["descrizione"] = leggi_descrizione(it["url"])
@@ -689,6 +739,15 @@ def controlli_descrizione(it: dict, ric: dict, fonte: str, motivo, leggi_descriz
                     motivo = f"possibile truffa: '{m.group(0).strip()}'"
                     log(f"Scartato {ric['nome']} ({fonte}): {it.get('title')} – {motivo} – {it['url']}")
                     break
+        # solo annunci in italiano, oppure venditori con buone recensioni (PS5 Pro su Vinted)
+        regola = ric.get("solo_italiano", {}).get(fonte)
+        if motivo is None and regola and lingua_annuncio(it.get("title", ""), desc, lingua) == "altra":
+            n, media = VENDITORI.get(it["url"]) or (0, 0.0)
+            stelle = media * 5
+            if n < regola["recensioni"] or stelle < regola["stelle"]:
+                motivo = (f"annuncio non in italiano ({lingua or 'stima'}), venditore con "
+                          f"{n} recensioni e {stelle:.1f} stelle")
+                log(f"Scartato {ric['nome']} ({fonte}): {it.get('title')} – {motivo} – {it['url']}")
     except Exception as e:
         log(f"Impossibile leggere la descrizione di {it['url']}: {e}")
     return motivo
