@@ -236,7 +236,8 @@ RICERCHE = [
         "richiedi": [r"mac\s*bo+c?k"],          # accetta anche "mac book", "macboock"
         "almeno_una": [],
         "escludi": [
-            r"\b201[5-9]\b", r"\b2020\b",            # anni pre-2021
+            r"\b201[5-9]\b", r"\b202[01]\b",         # anni pre-2022 (nel 2021 solo M1 Pro/Max)
+            r"\bm\s*1(?!\d)",                        # chip M1 (Pro e Max compresi)
             r"\bintel\b", r"\bi[579]\b",             # processori Intel
             r"\bair\b",                              # MacBook Air
             r"\bneo\b", r"\ba1[5-9]\b",               # MacBook Neo (chip A18 ecc.)
@@ -257,6 +258,10 @@ RICERCHE = [
                 "salva": [r"\bm\s*[1-5]\b", r"apple\s*silicon"],
             },
         ],
+        # chip: niente M1, M2 solo con più di 32 GB di RAM, M3/M4/M5 sì (vedi motivo_chip)
+        "controllo_chip": True,
+        # su Vinted solo venditori con almeno 7 recensioni e almeno 4,5 stelle di media
+        "venditore_minimo": {"Vinted": {"recensioni": 7, "stelle": 4.5}},
     },
     {
         "nome": "iPad Pro 11 M4/M5",
@@ -610,6 +615,38 @@ def minimo(ric: dict, fonte: str | None) -> float:
     return ric.get("min_fonte", {}).get(fonte, ric["min"])
 
 
+# ── Chip dei MacBook (titolo + descrizione) ──
+CHIP_RX = r"\bm\s*([1-5])(?!\d)"     # M1…M5, anche "M2Pro", "m 3 max"
+RAM_OLTRE_32 = [r"\b(36|48|64|96|128)\s*gb\b", r"\bram\s*:?\s*(36|48|64|96|128)\b"]
+
+
+def motivo_chip(titolo: str, desc: str):
+    """MacBook: niente M1 (né 2021), M2 solo con più di 32 GB di RAM, M3/M4/M5 sempre.
+    Se il chip non è scritto né nel titolo né nella descrizione, l'annuncio è scartato."""
+    testo = f"{titolo}\n{desc}"
+    chips = [int(c) for c in re.findall(CHIP_RX, titolo, re.I)] or \
+            [int(c) for c in re.findall(CHIP_RX, desc, re.I)]
+    if not chips:
+        if re.search(r"\b2021\b", testo):
+            return "2021 (solo M1 Pro/Max)"
+        return "chip non indicato"
+    chip = max(chips)   # se ne cita più di uno (es. "meglio del mio vecchio M1"), conta il più recente
+    if chip == 1:
+        return "chip M1"
+    if chip == 2 and not any(re.search(rx, testo, re.I) for rx in RAM_OLTRE_32):
+        return "M2 senza più di 32 GB di RAM"
+    return None
+
+
+def motivo_venditore(url: str, soglia: dict):
+    """Scarta se il venditore Vinted ha troppe poche recensioni o una media troppo bassa."""
+    n, media = VENDITORI.get(url) or (0, 0.0)
+    stelle = round(media * 5, 2)
+    if n < soglia["recensioni"] or stelle < soglia["stelle"]:
+        return f"venditore con {n} recensioni e {stelle:.1f} stelle"
+    return None
+
+
 def motivo_esclusione(item: dict, ric: dict, fonte: str | None = None):
     """Ritorna il motivo per cui l'annuncio è scartato, oppure None se passa."""
     titolo = (item.get("title") or "").lower()
@@ -706,6 +743,17 @@ def controlli_descrizione(it: dict, ric: dict, fonte: str, motivo, leggi_descriz
                 motivo = f"descrizione cita '{m.group(0)}'"
                 log(f"Scartato {ric['nome']} ({fonte}): {it.get('title')} – {motivo} – {it['url']}")
                 break
+        # chip (MacBook)
+        if motivo is None and ric.get("controllo_chip"):
+            motivo = motivo_chip(it.get("title", ""), desc)
+            if motivo:
+                log(f"Scartato {ric['nome']} ({fonte}): {it.get('title')} – {motivo} – {it['url']}")
+        # recensioni del venditore (MacBook su Vinted)
+        soglia_venditore = ric.get("venditore_minimo", {}).get(fonte)
+        if motivo is None and soglia_venditore:
+            motivo = motivo_venditore(it["url"], soglia_venditore)
+            if motivo:
+                log(f"Scartato {ric['nome']} ({fonte}): {it.get('title')} – {motivo} – {it['url']}")
         # filtri anti-truffa (titolo + descrizione)
         if motivo is None and ric.get("anti_truffa", {}).get(fonte):
             testo = f"{it.get('title', '')}\n{desc}"
