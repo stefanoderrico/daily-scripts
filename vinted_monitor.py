@@ -260,8 +260,6 @@ RICERCHE = [
         ],
         # chip: niente M1, M2 solo con più di 32 GB di RAM, M3/M4/M5 sì (vedi motivo_chip)
         "controllo_chip": True,
-        # su Vinted solo venditori con almeno 6 recensioni e almeno 4,5 stelle di media
-        "venditore_minimo": {"Vinted": {"recensioni": 6, "stelle": 4.5}},
     },
     {
         "nome": "iPad Pro 11 M4/M5",
