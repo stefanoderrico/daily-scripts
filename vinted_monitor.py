@@ -101,7 +101,7 @@ ANTI_TRUFFA_DESCRIZIONE = [
 ]
 # COMPLETO: in più, segnali di pagamento o contatto fuori piattaforma (Vinted ed eBay)
 ANTI_TRUFFA_COMPLETO = ANTI_TRUFFA_BASE + [
-    r"\bpay\s*pal\b", r"\beneba\b", r"\brevolut\b", r"\bpostepay\b", r"\bsatispay\b", r"\bricarica\b",
+    r"\bpay\s*pal\b", r"\beneba\b", r"\brevolut\b", r"\bpostepay\b", r"\bsatispay\b",
     r"\bamici\s+e\s+parenti\b", r"\bfriends\s*(and|&)\s*family\b", r"\btelegram\b",
     r"\bno\s+payment\s+(through|via|on)\b", r"\b(non|no)\s+(uso|utilizzo|accetto|passo\s+(da|per))\s+(il\s+)?(sistema|pagamento)",
     r"\bfuori\s+(da\s+)?(vinted|ebay|piattaforma)", r"\bsenza\s+(passare\s+(da|per)\s+)?(vinted|ebay)",
