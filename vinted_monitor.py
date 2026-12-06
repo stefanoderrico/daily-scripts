@@ -260,8 +260,8 @@ RICERCHE = [
         ],
         # chip: niente M1, M2 solo con più di 32 GB di RAM, M3/M4/M5 sì (vedi motivo_chip)
         "controllo_chip": True,
-        # su Vinted solo venditori con almeno 7 recensioni e almeno 4,5 stelle di media
-        "venditore_minimo": {"Vinted": {"recensioni": 7, "stelle": 4.5}},
+        # su Vinted solo venditori con almeno 6 recensioni e almeno 4,5 stelle di media
+        "venditore_minimo": {"Vinted": {"recensioni": 6, "stelle": 4.5}},
     },
     {
         "nome": "iPad Pro 11 M4/M5",
@@ -289,6 +289,8 @@ RICERCHE = [
                 "salva": [r"\b11" + POLLICI, UNITA_PRIMA + r"11\b"],
             },
         ],
+        # su Vinted solo venditori con almeno 6 recensioni e almeno 4,5 stelle di media
+        "venditore_minimo": {"Vinted": {"recensioni": 6, "stelle": 4.5}},
     },
     {
         "nome": "PS5 Pro",
@@ -305,10 +307,8 @@ RICERCHE = [
         "min_fonte": {"Vinted": 275},   # su Vinted sotto i 275 € sono quasi tutte truffe
         "normalizza_testo": True,       # vedi normalizza()
         "escludi_titolo_fonte": {"Vinted": ESCLUDI_TITOLO_PS5_VINTED},
-        # su Vinted: annunci in italiano solo da venditori con almeno 7 recensioni e 4 stelle di media;
-        # in altre lingue solo da venditori con almeno 10 recensioni e 4,5 stelle
-        "solo_italiano": {"Vinted": {"recensioni": 10, "stelle": 4.5,
-                                     "italiano": {"recensioni": 7, "stelle": 4.0}}},
+        # su Vinted solo venditori con almeno 6 recensioni e almeno 4,5 stelle di media
+        "venditore_minimo": {"Vinted": {"recensioni": 6, "stelle": 4.5}},
         # filtri anti-truffa su titolo + descrizione, diversi per fonte
         # traduce la descrizione in italiano e applica i filtri anche alla traduzione;
         # scarta le descrizioni scritte in lingue insolite (vedi LINGUE_OK)
