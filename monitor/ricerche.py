@@ -131,8 +131,9 @@ PS5_NOME = r"(\bps\s*5|play\s*station\s*5)"
 
 # Accessori in italiano, inglese, francese, spagnolo, tedesco e portoghese.
 PS5_ACCESSORI = [
-    # controller
+    # controller, compresi quelli arcade per i picchiaduro
     r"controller[s]?|joysticks?|gamepads?|pads?|dualsense|dual\s*sense|manett[ae]s?|mand(o|os)|comand(o|os)|steuerung",
+    r"arcade|victrix",
     # lettore disco
     r"lettor[ei]|disc\s*drives?|lecteurs?|lector(es)?|laufwerke?|leitor(es)?",
     # cover e custodie
@@ -170,6 +171,7 @@ PS5 = Ricerca(
             r"\bps\s*4\b", r"play\s*station\s*4", r"\bslim\b", r"\bportal\b", r"\bvr\s*2?\b",
             r"\b(solo\s+scatola|scatola\s+vuota|box\s+vuot[oa])\b",
             r"\b(per\s+(pezzi|ricambi)|non\s+funzionante|guast[oa]|rott[oa]|difettos[oa])\b",
+            r"\bleverless\b", r"\b(arcade|fight(ing)?)\s*sticks?\b",   # controller arcade
         ),
         accessorio_per(PS5_NOME, PS5_ACCESSORI),
         solo_su("Vinted", esclude(*TITOLO_VENDE_LA_FOTO)),

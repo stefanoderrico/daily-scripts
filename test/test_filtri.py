@@ -61,6 +61,8 @@ def test_passa(ricerca, titolo, campi):
     (PS5, "PS5 Pro", {"prezzo": 260}, "prezzo"),
     (PS5, "PS5 slim pro", {}, "contiene"),
     (PS5, "Lettore disco per PS5 Pro", {}, "accessorio"),
+    (PS5, "Victrix Pro FS 12 Arcade Fight Leverless -PS5-PC", {"fonte": "Subito"}, "contiene"),
+    (PS5, "Hori Pro arcade per PS5", {"fonte": "Subito"}, "accessorio"),
     (PS5, "Foto PS5 Pro", {}, "contiene"),
     (PS5, "PS5 Pro", {"stelle": 4.4}, "venditore"),
     (PS5, "PS5 Pro", {"descrizione": "Pagamento PаyPаl"}, "truffa"),      # "а" cirilliche
