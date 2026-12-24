@@ -1,0 +1,84 @@
+"""Casi reali e verosimili: che cosa deve passare e che cosa no."""
+
+import pytest
+
+from monitor import filtri
+from monitor.annuncio import Annuncio, normalizza
+from monitor.ricerche import IPAD, MACBOOK, PS5
+
+
+@pytest.fixture(autouse=True)
+def senza_traduzione(monkeypatch):
+    monkeypatch.setattr(filtri, "traduci", lambda testo: ("", None))
+
+
+def motivo(ricerca, titolo, prezzo=450, fonte="Vinted", **campi):
+    campi = {"descrizione": "", "recensioni": 20, "stelle": 5.0} | campi
+    campi["descrizione"] = normalizza(campi["descrizione"])
+    annuncio = Annuncio(id=1, fonte=fonte, titolo=normalizza(titolo), prezzo=prezzo, url="", **campi)
+    return ricerca.motivo_titolo(annuncio) or ricerca.motivo_descrizione(annuncio)
+
+
+@pytest.mark.parametrize("ricerca, titolo, campi", [
+    (MACBOOK, "MacBook Pro 16 M3 Pro", {"prezzo": 1500}),
+    (MACBOOK, "MacBook Pro M4", {"prezzo": 1500}),
+    (MACBOOK, "MacBook Pro 16 M3 Max", {"prezzo": 1700}),
+    (MACBOOK, "MacBook Pro 16 M2 Max", {"descrizione": "Ram 64GB"}),
+    (MACBOOK, "MacBook Pro 16 pollici", {"descrizione": "M4 Pro, molto meglio del mio vecchio M1"}),
+    (MACBOOK, "Portatile M3 Pro", {"modello": "MacBook Pro 2023"}),
+    (MACBOOK, "MacBook Pro 16 M3 Pro", {"recensioni": 0, "stelle": 0}),
+    (IPAD, "iPad Pro 11 M4", {}),
+    (IPAD, "iPad Pro 11", {"descrizione": "chip M4, 256 GB"}),
+    (IPAD, "iPad Pro 11", {"modello": "iPad Pro 11 (2024)"}),
+    (IPAD, "iPad Pro M4 + custodia", {"modello": "iPad Pro 11 (2024)"}),
+    (PS5, "PS5 Pro 2TB", {}),
+    (PS5, "PS5Pro come nuova", {}),
+    (PS5, "PS5 Pro™ 2TB", {}),
+    (PS5, "PS5 Pro + controller Victrix", {}),
+    (PS5, "PS5 Pro + lettore disco", {"descrizione": "Vendo la console, foto reali"}),
+    (PS5, "PS5 Pro", {"descrizione": "Con base di ricarica"}),
+    (PS5, "PS5 Pro", {"prezzo": 150, "fonte": "Subito", "recensioni": 0}),
+    (PS5, "PS5 Pro", {"fonte": "Subito", "descrizione": "Pagamento PayPal"}),
+])
+def test_passa(ricerca, titolo, campi):
+    assert motivo(ricerca, titolo, **campi) is None
+
+
+@pytest.mark.parametrize("ricerca, titolo, campi, atteso", [
+    (MACBOOK, "Cerco MacBook Pro 16 M3", {}, "contiene"),
+    (MACBOOK, "MacBook Pro 16 M1Max", {}, "contiene"),
+    (MACBOOK, "Portatile Apple", {"modello": "MacBook Pro 2021"}, "contiene"),
+    (MACBOOK, "MacBook Pro 14 M3 Pro", {}, "contiene"),
+    (MACBOOK, "MacBook Pro 16 M2 Pro 16GB", {}, "32 GB"),
+    (MACBOOK, "MacBook Pro 16 2023", {}, "chip non indicato"),
+    (MACBOOK, "MacBook Pro 16 M3 Pro", {"prezzo": 1700}, "sopra 1600"),
+    (MACBOOK, "MacBook Pro M3", {"descrizione": 'schermo da 14"'}, "descrizione cita"),
+    (IPAD, "iPad Pro 11", {}, "modello non indicato"),
+    (IPAD, "iPad Pro 13 pollici M4", {}, "contiene"),
+    (IPAD, "Custodia per iPad Pro M4", {}, "accessorio"),
+    (IPAD, "Custodia magnetica", {"modello": "iPad Pro 11 (2024)"}, "accessorio"),
+    (IPAD, "iPad Pro 11 M4", {"recensioni": 5}, "venditore"),
+    (PS5, "PS5 Pro", {"prezzo": 260}, "prezzo"),
+    (PS5, "PS5 slim pro", {}, "contiene"),
+    (PS5, "Lettore disco per PS5 Pro", {}, "accessorio"),
+    (PS5, "Foto PS5 Pro", {}, "contiene"),
+    (PS5, "PS5 Pro", {"stelle": 4.4}, "venditore"),
+    (PS5, "PS5 Pro", {"descrizione": "Pagamento PаyPаl"}, "truffa"),      # "а" cirilliche
+    (PS5, "PS5 Pro", {"descrizione": "je vends une photo"}, "truffa"),
+    (PS5, "PS5 Pro", {"descrizione": "Scrivimi prima di acquistare"}, "truffa"),
+    (PS5, "PS5 Pro", {"descrizione": "#ps5 " * 16}, "hashtag"),
+    (PS5, "PS5 Pro", {"fonte": "eBay", "descrizione": "solo bonifico"}, "truffa"),
+])
+def test_scartato(ricerca, titolo, campi, atteso):
+    assert atteso in motivo(ricerca, titolo, **campi)
+
+
+def test_truffa_riconosciuta_dalla_traduzione(monkeypatch):
+    monkeypatch.setattr(filtri, "traduci", lambda testo: ("Vendo solo la foto", "pl"))
+    assert "truffa" in motivo(PS5, "PS5 Pro", descrizione="Sprzedam tylko zdjęcie")
+
+
+def test_lingua_insolita(monkeypatch):
+    monkeypatch.setattr(filtri, "traduci", lambda testo: ("", "so"))
+    assert "lingua insolita" in motivo(PS5, "PS5 Pro", descrizione="uno due tre quattro cinque")
+    assert motivo(PS5, "PS5 Pro", descrizione="troppo corta") is None

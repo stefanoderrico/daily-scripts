@@ -1,0 +1,154 @@
+"""Un giro completo di controllo: cerca, filtra, avvisa, memorizza."""
+
+import logging
+import os
+import random
+import time
+from collections import Counter
+
+from . import notifiche
+from .annuncio import Annuncio
+from .fonti import Fonte, Vinted
+from .ricerche import RICERCHE, Ricerca
+from .stato import Stato
+from .traduzione import traduci
+
+log = logging.getLogger(__name__)
+
+RIBASSO_MINIMO = 0.5   # euro: sotto questa cifra è solo un arrotondamento
+
+
+class Controllo:
+    """Esegue tutte le ricerche su tutte le fonti.
+
+    Regola di fondo: un annuncio si memorizza solo quando il suo esame è concluso. Se non si
+    riesce a leggerlo o a mandare l'avviso, resta "mai visto" e si riprova al giro successivo.
+    """
+
+    def __init__(self, fonti: list[Fonte], stato: Stato) -> None:
+        self.fonti = fonti
+        self.stato = stato
+        self.avvisi_falliti = 0
+
+    def esegui(self) -> None:
+        riepilogo = []
+        errori = Counter()
+        self.avvisi_falliti = 0
+        for ricerca in RICERCHE:
+            for fonte in self.fonti:
+                try:
+                    letti, segnalati = self._controlla(ricerca, fonte)
+                    esito = f"{letti} letti, {segnalati} segnalati"
+                except Exception as errore:   # un sito che non risponde non deve fermare gli altri
+                    log.error("Errore %s (%s): %s", fonte.nome, ricerca.nome, errore)
+                    errori[fonte.nome] += 1
+                    esito = f"errore ({errore})"
+                riepilogo.append(f"{ricerca.nome} – {fonte.nome}: {esito}")
+            pausa(2, 5)
+
+        self.stato.salva()
+        log.info("Controllo completato:\n%s", "\n".join(riepilogo))
+        if avviato_a_mano():
+            invia_riepilogo(riepilogo)
+
+        # Un'eccezione qui fa risultare fallita l'esecuzione su GitHub, che manda una mail.
+        if errori[Vinted.nome] == len(RICERCHE):
+            raise RuntimeError("Vinted non risponde per nessuna ricerca")
+        if self.avvisi_falliti:
+            raise RuntimeError(f"{self.avvisi_falliti} avvisi non inviati: riprovo al prossimo giro")
+
+    def _controlla(self, ricerca: Ricerca, fonte: Fonte) -> tuple[int, int]:
+        """Esegue una ricerca su una fonte. Restituisce quanti annunci ha letto e quanti segnalati."""
+        letti, segnalati = set(), 0
+        for indice, testo in enumerate(ricerca.testi_per(fonte.nome)):
+            if indice:
+                pausa(1, 3)
+            annunci = fonte.cerca(ricerca, testo)
+            letti.update(annuncio.id for annuncio in annunci)
+
+            # La prima volta che si usa un testo gli annunci già online si memorizzano e basta,
+            # altrimenti arriverebbero decine di avvisi insieme.
+            segnaposto = f"#init:{ricerca.nome}:{fonte.nome}" + (f":{testo}" if indice else "")
+            if self.stato.avviata(segnaposto):
+                segnalati += sum(self._esamina(annuncio, ricerca, fonte) for annuncio in annunci)
+            else:
+                log.info("Primo avvio di '%s' (%s) su %s: memorizzo %d annunci senza avvisare",
+                         ricerca.nome, testo, fonte.nome, len(annunci))
+                for annuncio in annunci:
+                    self.stato.registra(annuncio)
+                self.stato.segna_avviata(segnaposto)
+        return len(letti), segnalati
+
+    def _esamina(self, annuncio: Annuncio, ricerca: Ricerca, fonte: Fonte) -> bool:
+        """Se l'annuncio è nuovo o ribassato e passa i filtri manda l'avviso. True se lo ha mandato."""
+        prezzo_precedente = None
+        if self.stato.gia_visto(annuncio):
+            prezzo_precedente = self.stato.ultimo_prezzo(annuncio)
+            if not ribassato(annuncio.prezzo, prezzo_precedente):
+                self.stato.registra(annuncio)   # aggiorna il prezzo
+                return False
+
+        motivo = ricerca.motivo_titolo(annuncio)
+        if motivo is None:
+            # La descrizione si scarica solo ora, per i pochi annunci con titolo e prezzo giusti.
+            if not self._leggi_dettagli(annuncio, fonte):
+                return False
+            motivo = ricerca.motivo_descrizione(annuncio)
+            riga = (f"{ricerca.nome} ({fonte.nome}): {annuncio.prezzo:.0f} € – "
+                    f"{annuncio.titolo} – {annuncio.url}")
+            if motivo:
+                log.info("Scartato %s – %s", riga, motivo)
+            elif notifiche.segnala(annuncio, ricerca, prezzo_precedente):
+                log.info("%s %s", "NUOVO" if prezzo_precedente is None else "RIBASSO", riga)
+            else:
+                self.avvisi_falliti += 1
+                return False
+
+        self.stato.registra(annuncio)
+        return motivo is None
+
+    @staticmethod
+    def _leggi_dettagli(annuncio: Annuncio, fonte: Fonte) -> bool:
+        if annuncio.descrizione is not None:
+            return True
+        try:
+            fonte.leggi_dettagli(annuncio)
+        except Exception as errore:
+            log.warning("Descrizione non letta, riprovo al prossimo giro: %s – %s", annuncio.url, errore)
+            return False
+        pausa(1, 3)
+        return True
+
+
+def ribassato(prezzo: float, precedente: float | None) -> bool:
+    return precedente is not None and 0 < prezzo < precedente - RIBASSO_MINIMO
+
+
+def pausa(minimo: float, massimo: float) -> None:
+    """Attesa di durata casuale, per non tempestare i siti di richieste."""
+    time.sleep(random.uniform(minimo, massimo))
+
+
+def avviato_a_mano() -> bool:
+    """Vero con "Run workflow" su GitHub. cron-job.org usa lo stesso avvio, ma con riepilogo=false."""
+    return os.getenv("GITHUB_EVENT_NAME") == "workflow_dispatch" and os.getenv("RIEPILOGO") != "false"
+
+
+def invia_riepilogo(righe: list[str]) -> None:
+    traduzione, _ = traduci("Bonjour, je vends ma console")
+    righe = ["Controllo manuale completato.", *righe,
+             f"Traduzione automatica: {'ok' if traduzione else 'non disponibile'}"]
+    notifiche.invia("✅ Monitor attivo", "\n".join(righe),
+                    f"https://github.com/{os.getenv('GITHUB_REPOSITORY')}/actions")
+
+
+def stampa_prova(fonti: list[Fonte]) -> None:
+    """Mostra l'esito dei filtri sul titolo per ogni annuncio online, senza avvisi né memoria."""
+    for ricerca in RICERCHE:
+        for fonte in fonti:
+            for testo in ricerca.testi_per(fonte.nome):
+                for annuncio in fonte.cerca(ricerca, testo):
+                    motivo = ricerca.motivo_titolo(annuncio)
+                    esito = f"NO ({motivo})" if motivo else "OK"
+                    print(f"[{ricerca.nome:17}|{fonte.nome:6}] {annuncio.prezzo:5.0f} €  {esito:35}  "
+                          f"{annuncio.titolo}  {annuncio.url}")

@@ -1,20 +1,21 @@
 name: Vinted monitor
 
+# Non rinominare questo file: cron-job.org lo avvia usando il suo nome.
 on:
-  schedule:
-    - cron: "*/5 * * * *"   # riserva: GitHub spesso ritarda; l'avvio puntuale ogni 5 minuti lo dà cron-job.org
-  workflow_dispatch:          # avvio a mano dalla scheda Actions, o automatico da cron-job.org
+  workflow_dispatch:          # avvio da cron-job.org ogni 2 minuti, oppure a mano dalla scheda Actions
     inputs:
       riepilogo:
         description: "Manda il riepilogo su Telegram"
         type: boolean
         default: true
+  schedule:
+    - cron: "*/5 * * * *"     # riserva, se cron-job.org si ferma (GitHub però ritarda spesso)
 
 permissions:
-  contents: write             # serve per salvare vinted_seen.json e vinted_prezzi.json nel repository
+  contents: write             # per salvare nel repository gli annunci già visti
 
 concurrency:
-  group: vinted-monitor       # evita due esecuzioni sovrapposte
+  group: vinted-monitor       # mai due esecuzioni insieme
   cancel-in-progress: false
 
 jobs:
@@ -22,16 +23,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
           cache: pip
 
       - run: pip install -r requirements.txt
 
-      - name: Controllo Vinted
+      - name: Controllo annunci
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
@@ -42,14 +43,14 @@ jobs:
           EBAY_CLIENT_ID: ${{ secrets.EBAY_CLIENT_ID }}
           EBAY_CLIENT_SECRET: ${{ secrets.EBAY_CLIENT_SECRET }}
           RIEPILOGO: ${{ inputs.riepilogo }}
-        run: python vinted_monitor.py
+        run: python -m monitor
 
       - name: Salva gli annunci già visti
-        if: always()
+        if: always()          # anche se il controllo è fallito a metà
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add vinted_seen.json vinted_prezzi.json 2>/dev/null || git add vinted_seen.json 2>/dev/null || exit 0
+          git add vinted_seen.json vinted_prezzi.json
           git diff --cached --quiet && exit 0
           git commit -m "Aggiorna annunci visti"
           git pull --rebase -X theirs || true

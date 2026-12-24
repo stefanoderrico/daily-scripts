@@ -1,0 +1,60 @@
+"""La memoria tra un'esecuzione e l'altra: annunci già visti e loro ultimo prezzo."""
+
+import json
+from pathlib import Path
+
+from .annuncio import Annuncio
+
+CARTELLA = Path(__file__).resolve().parent.parent
+MAX_ANNUNCI = 10_000
+
+
+class Stato:
+    """Legge e scrive due file JSON, che il workflow salva nel repository.
+
+    vinted_seen.json    lista con gli id degli annunci visti, dal più vecchio al più recente,
+                        e i segnaposto "#init:…" delle ricerche già avviate almeno una volta
+    vinted_prezzi.json  id (come stringa) -> ultimo prezzo visto
+    """
+
+    def __init__(self, cartella: Path = CARTELLA) -> None:
+        self._file_visti = cartella / "vinted_seen.json"
+        self._file_prezzi = cartella / "vinted_prezzi.json"
+        # Un dizionario senza valori fa da insieme ordinato: ricerca immediata e ordine di arrivo.
+        self._visti = dict.fromkeys(self._leggi(self._file_visti, []))
+        self._prezzi = self._leggi(self._file_prezzi, {})
+        self._online = set()   # annunci incontrati in questa esecuzione
+
+    @staticmethod
+    def _leggi(file: Path, predefinito):
+        # Un file rovinato deve fermare il programma: ripartire da zero farebbe perdere la memoria.
+        return json.loads(file.read_text()) if file.exists() else predefinito
+
+    def gia_visto(self, annuncio: Annuncio) -> bool:
+        return annuncio.id in self._visti
+
+    def ultimo_prezzo(self, annuncio: Annuncio) -> float | None:
+        return self._prezzi.get(str(annuncio.id))
+
+    def registra(self, annuncio: Annuncio) -> None:
+        self._visti[annuncio.id] = None
+        self._online.add(annuncio.id)
+        if annuncio.prezzo > 0:
+            self._prezzi[str(annuncio.id)] = annuncio.prezzo
+
+    def avviata(self, segnaposto: str) -> bool:
+        return segnaposto in self._visti
+
+    def segna_avviata(self, segnaposto: str) -> None:
+        self._visti[segnaposto] = None
+
+    def salva(self) -> None:
+        segnaposti = [x for x in self._visti if str(x).startswith("#")]
+        annunci = [x for x in self._visti if not str(x).startswith("#")]
+        if len(annunci) > MAX_ANNUNCI:
+            # Si dimenticano i più vecchi, ma mai quelli ancora online: tornerebbero come nuovi.
+            annunci.sort(key=lambda x: x in self._online)   # ordinamento stabile: online in fondo
+            annunci = annunci[-MAX_ANNUNCI:]
+        prezzi = {str(x): self._prezzi[str(x)] for x in annunci if str(x) in self._prezzi}
+        self._file_visti.write_text(json.dumps(segnaposti + annunci))
+        self._file_prezzi.write_text(json.dumps(prezzi, separators=(",", ":")))

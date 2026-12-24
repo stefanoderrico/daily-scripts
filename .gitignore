@@ -1,3 +1,4 @@
 vinted_monitor.log
 __pycache__/
+.pytest_cache/
 *.plist
