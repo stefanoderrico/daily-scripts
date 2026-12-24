@@ -12,7 +12,7 @@ import sys
 from .controllo import Controllo, pausa, stampa_prova
 from .fonti import fonti_attive
 from .notifiche import telegram_configurato
-from .stato import CARTELLA, Stato
+from .stato import Stato
 
 log = logging.getLogger(__name__)
 
@@ -25,7 +25,7 @@ def main() -> int:
 
     logging.basicConfig(level=logging.INFO, format="[%(asctime)s] %(message)s", datefmt="%Y-%m-%d %H:%M:%S",
                         handlers=[logging.StreamHandler(sys.stdout),
-                                  logging.FileHandler(CARTELLA / "vinted_monitor.log", encoding="utf-8")])
+                                  logging.FileHandler("vinted_monitor.log", encoding="utf-8")])
 
     fonti = fonti_attive()
     if argomenti.test:

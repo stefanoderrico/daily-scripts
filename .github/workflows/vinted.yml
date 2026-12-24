@@ -12,7 +12,7 @@ on:
     - cron: "*/5 * * * *"     # riserva, se cron-job.org si ferma (GitHub però ritarda spesso)
 
 permissions:
-  contents: write             # per salvare nel repository gli annunci già visti
+  contents: write             # per salvare gli annunci già visti nel ramo "dati"
 
 concurrency:
   group: vinted-monitor       # mai due esecuzioni insieme
@@ -24,6 +24,12 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v5
+
+      - name: Scarica gli annunci già visti
+        uses: actions/checkout@v5
+        with:
+          ref: dati
+          path: dati
 
       - uses: actions/setup-python@v6
         with:
@@ -47,11 +53,12 @@ jobs:
 
       - name: Salva gli annunci già visti
         if: always()          # anche se il controllo è fallito a metà
+        working-directory: dati
         run: |
+          git add .
+          git diff --cached --quiet && exit 0
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add vinted_seen.json vinted_prezzi.json
-          git diff --cached --quiet && exit 0
-          git commit -m "Aggiorna annunci visti"
-          git pull --rebase -X theirs || true
-          git push
+          # sostituisce l'unico commit del ramo: qui la cronologia non serve
+          git commit --quiet --amend --reset-author -m "Annunci visti e prezzi"
+          git push --force origin dati

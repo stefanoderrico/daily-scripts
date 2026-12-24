@@ -5,19 +5,21 @@ from pathlib import Path
 
 from .annuncio import Annuncio
 
-CARTELLA = Path(__file__).resolve().parent.parent
+CARTELLA_DATI = Path(__file__).resolve().parent.parent / "dati"
 MAX_ANNUNCI = 10_000
 
 
 class Stato:
-    """Legge e scrive due file JSON, che il workflow salva nel repository.
+    """Legge e scrive due file JSON. È l'unica classe che sa come sono conservati i dati.
+
+    Su GitHub la cartella è una copia del ramo "dati", che il workflow scarica e ripubblica.
 
     vinted_seen.json    lista con gli id degli annunci visti, dal più vecchio al più recente,
                         e i segnaposto "#init:…" delle ricerche già avviate almeno una volta
     vinted_prezzi.json  id (come stringa) -> ultimo prezzo visto
     """
 
-    def __init__(self, cartella: Path = CARTELLA) -> None:
+    def __init__(self, cartella: Path = CARTELLA_DATI) -> None:
         self._file_visti = cartella / "vinted_seen.json"
         self._file_prezzi = cartella / "vinted_prezzi.json"
         # Un dizionario senza valori fa da insieme ordinato: ricerca immediata e ordine di arrivo.
@@ -56,5 +58,6 @@ class Stato:
             annunci.sort(key=lambda x: x in self._online)   # ordinamento stabile: online in fondo
             annunci = annunci[-MAX_ANNUNCI:]
         prezzi = {str(x): self._prezzi[str(x)] for x in annunci if str(x) in self._prezzi}
+        self._file_visti.parent.mkdir(exist_ok=True)
         self._file_visti.write_text(json.dumps(segnaposti + annunci))
         self._file_prezzi.write_text(json.dumps(prezzi, separators=(",", ":")))
