@@ -4,9 +4,10 @@ import logging
 import os
 import random
 import time
-from collections import Counter
+from collections import defaultdict
+from datetime import datetime, timezone
 
-from . import notifiche, parametri
+from . import notifiche, parametri, salute
 from .annuncio import Annuncio
 from .fonti import Ebay, Fonte, Vinted
 from .ricerche import Ricerca, crea_ricerche
@@ -33,7 +34,7 @@ class Controllo:
 
     def esegui(self) -> None:
         riepilogo = []
-        errori = Counter()
+        errori = defaultdict(list)   # sito -> esito di ogni ricerca: l'errore, oppure None
         self.avvisi_falliti = 0
         ricerche = ricerche_attive(self.stato)
         self.turno_ebay = scegli_turno_ebay(ricerche)
@@ -46,21 +47,25 @@ class Controllo:
                 try:
                     letti, segnalati = self._controlla(ricerca, fonte, testi)
                     esito = f"{letti} letti, {segnalati} segnalati"
+                    errori[fonte.nome].append(None)
                 except Exception as errore:   # un sito che non risponde non deve fermare gli altri
                     log.error("Errore %s (%s): %s", fonte.nome, ricerca.nome, errore)
-                    errori[fonte.nome] += 1
+                    errori[fonte.nome].append(str(errore) or type(errore).__name__)
                     esito = f"errore ({errore})"
                 riepilogo.append(f"{ricerca.nome} – {fonte.nome}: {esito}")
             pausa(2, 5)
 
-        self.stato.salva()
+        # Un sito è fermo se non ha risposto a nessuna ricerca.
+        fermi = {nome: None if None in esiti else esiti[-1] for nome, esiti in errori.items()}
+        adesso = datetime.now(timezone.utc)
+        salute.aggiorna(self.stato.siti, fermi, adesso)
+        self.stato.salva(adesso)
         log.info("Controllo completato:\n%s", "\n".join(riepilogo))
         if avviato_a_mano():
             invia_riepilogo(riepilogo)
 
         # Un'eccezione qui fa risultare fallita l'esecuzione su GitHub, che manda una mail.
-        su_vinted = sum(Vinted.nome in ricerca.parametri.fonti for ricerca in ricerche)
-        if su_vinted and errori[Vinted.nome] == su_vinted:
+        if fermi.get(Vinted.nome):
             raise RuntimeError("Vinted non risponde per nessuna ricerca")
         if self.avvisi_falliti:
             raise RuntimeError(f"{self.avvisi_falliti} avvisi non inviati: riprovo al prossimo giro")

@@ -29,6 +29,7 @@ cerca → già visto? → filtri su titolo e prezzo → scarica la descrizione �
 | `monitor/controllo.py` | il giro completo |
 | `monitor/annuncio.py` | la struttura dati comune e la pulizia dei testi |
 | `monitor/stato.py` | la memoria degli annunci visti |
+| `monitor/salute.py` | segnala i siti che smettono di rispondere |
 | `monitor/notifiche.py`, `monitor/traduzione.py` | Telegram e Google Translate |
 | `pagina/` | la pagina web, in Vue |
 
@@ -74,6 +75,13 @@ in comune. Quelle create dalla pagina usano un solo gruppo con gli argomenti att
 crea una sezione per ogni ricerca. Se il gruppo non è configurato gli avvisi vanno alla chat principale.
 
 Su eBay, che accetta 5000 richieste al giorno, le ricerche create dalla pagina si alternano: una per giro.
+
+## Come sapere se funziona
+
+- In cima alla pagina web ci sono l'ora dell'ultimo controllo e i siti che non rispondono, letti da `salute.json`
+  nel ramo `dati`. Se l'ultimo controllo è troppo vecchio la pagina dice che il monitor è fermo.
+- Se un sito non risponde per 30 minuti arriva un avviso su Telegram, e un altro quando riprende.
+- Con "Run workflow" su GitHub arriva su Telegram il riepilogo del giro.
 
 ## Uso in locale
 

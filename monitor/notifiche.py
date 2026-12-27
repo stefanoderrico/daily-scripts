@@ -67,13 +67,13 @@ def segnala(annuncio: Annuncio, ricerca: Ricerca, argomenti: dict[str, int],
         return invia(intestazione, annuncio.titolo, annuncio.url, gruppo)
 
 
-def invia(intestazione: str, testo: str, url: str, chat: str | None = None, argomento: int | None = None) -> bool:
+def invia(intestazione: str, testo: str, url: str = "", chat: str | None = None, argomento: int | None = None) -> bool:
     """Manda un messaggio alla chat indicata o, se manca, a quella principale."""
     if sys.platform == "darwin":
         _notifica_mac(intestazione, testo, url)
     if not telegram_configurato():
         return True
-    dati = {"chat_id": chat or os.getenv(CHAT_PRINCIPALE), "text": f"{intestazione}\n{testo}\n{url}"}
+    dati = {"chat_id": chat or os.getenv(CHAT_PRINCIPALE), "text": f"{intestazione}\n{testo}\n{url}".strip()}
     if argomento:
         dati["message_thread_id"] = argomento
     try:
@@ -102,7 +102,9 @@ def _chiedi(metodo: str, dati: dict) -> dict:
 
 def _notifica_mac(titolo: str, testo: str, url: str) -> None:
     if shutil.which("terminal-notifier"):   # notifica cliccabile, che apre l'annuncio
-        comando = ["terminal-notifier", "-title", titolo, "-message", testo, "-open", url, "-sound", "Glass"]
+        comando = ["terminal-notifier", "-title", titolo, "-message", testo, "-sound", "Glass"]
+        if url:
+            comando += ["-open", url]
     else:
         # titolo e testo passano come argomenti: nessun problema con virgolette e simili
         comando = ["osascript", "-e", "on run argv", "-e",
