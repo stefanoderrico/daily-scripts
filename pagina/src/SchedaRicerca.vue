@@ -115,7 +115,9 @@ function cambiaRegola(id, accesa) {
               <span>
                 <strong>{{ regola.nome }}</strong>
                 <span class="nota">{{ regola.spiegazione }}</span>
-                <span class="etichetta">{{ regola.dove }}</span>
+                <span class="etichette">
+                  <span v-for="campo in regola.dove" :key="campo" class="etichetta">{{ campo }}</span>
+                </span>
               </span>
               <input type="checkbox" role="switch" :checked="!valori.regole_spente.includes(regola.id)"
                      :aria-label="regola.nome" @change="cambiaRegola(regola.id, $event.target.checked)">

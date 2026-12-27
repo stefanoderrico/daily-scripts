@@ -71,6 +71,7 @@ async function altraParola() {
           <input v-model="dove" type="radio" :name="`${id}-dove`" :value="luogo"> {{ nome }}
         </label>
       </div>
+      <p v-if="dove !== 'descrizione'" class="nota">Su Vinted il titolo comprende anche il modello scelto dal venditore.</p>
     </fieldset>
     <button type="button" class="secondario" :disabled="!pulite.length" @click="aggiungi">Aggiungi</button>
   </div>
