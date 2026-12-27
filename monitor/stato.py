@@ -1,33 +1,36 @@
-"""La memoria tra un'esecuzione e l'altra: annunci già visti, loro ultimo prezzo e parametri."""
+"""La memoria tra un'esecuzione e l'altra: annunci già visti, ultimi prezzi e parametri."""
 
 import json
 from pathlib import Path
-
-from .annuncio import Annuncio
 
 CARTELLA_DATI = Path(__file__).resolve().parent.parent / "dati"
 MAX_ANNUNCI = 10_000
 
 
 class Stato:
-    """Legge e scrive tre file JSON. È l'unica classe che sa come sono conservati i dati.
+    """Legge e scrive quattro file JSON. È l'unica classe che sa come sono conservati i dati.
 
     Su GitHub la cartella è una copia del ramo "dati", che il workflow scarica e ripubblica.
 
-    vinted_seen.json    lista con gli id degli annunci visti, dal più vecchio al più recente,
+    Un annuncio si riconosce dalla chiave che gli dà la ricerca (vedi Ricerca.chiave).
+
+    vinted_seen.json    lista con le chiavi degli annunci visti, dal più vecchio al più recente,
                         e i segnaposto "#init:…" delle ricerche già avviate almeno una volta
-    vinted_prezzi.json  id (come stringa) -> ultimo prezzo visto
+    vinted_prezzi.json  chiave (come stringa) -> ultimo prezzo visto
     parametri.json      ultimi parametri ricevuti dalla pagina web, di riserva se Supabase non risponde
+    argomenti.json      nome della ricerca -> numero della sua sezione nel gruppo Telegram
     """
 
     def __init__(self, cartella: Path = CARTELLA_DATI) -> None:
         self._file_visti = cartella / "vinted_seen.json"
         self._file_prezzi = cartella / "vinted_prezzi.json"
         self._file_parametri = cartella / "parametri.json"
+        self._file_argomenti = cartella / "argomenti.json"
         # Un dizionario senza valori fa da insieme ordinato: ricerca immediata e ordine di arrivo.
         self._visti = dict.fromkeys(self._leggi(self._file_visti, []))
         self._prezzi = self._leggi(self._file_prezzi, {})
         self.parametri = self._leggi(self._file_parametri, [])
+        self.argomenti = self._leggi(self._file_argomenti, {})
         self._online = set()   # annunci incontrati in questa esecuzione
 
     @staticmethod
@@ -35,17 +38,17 @@ class Stato:
         # Un file rovinato deve fermare il programma: ripartire da zero farebbe perdere la memoria.
         return json.loads(file.read_text()) if file.exists() else predefinito
 
-    def gia_visto(self, annuncio: Annuncio) -> bool:
-        return annuncio.id in self._visti
+    def gia_visto(self, chiave: int | str) -> bool:
+        return chiave in self._visti
 
-    def ultimo_prezzo(self, annuncio: Annuncio) -> float | None:
-        return self._prezzi.get(str(annuncio.id))
+    def ultimo_prezzo(self, chiave: int | str) -> float | None:
+        return self._prezzi.get(str(chiave))
 
-    def registra(self, annuncio: Annuncio) -> None:
-        self._visti[annuncio.id] = None
-        self._online.add(annuncio.id)
-        if annuncio.prezzo > 0:
-            self._prezzi[str(annuncio.id)] = annuncio.prezzo
+    def registra(self, chiave: int | str, prezzo: float) -> None:
+        self._visti[chiave] = None
+        self._online.add(chiave)
+        if prezzo > 0:
+            self._prezzi[str(chiave)] = prezzo
 
     def avviata(self, segnaposto: str) -> bool:
         return segnaposto in self._visti
@@ -53,9 +56,9 @@ class Stato:
     def segna_avviata(self, segnaposto: str) -> None:
         self._visti[segnaposto] = None
 
-    def dimentica_avvio(self, inizio: str) -> None:
-        """Elimina i segnaposto che cominciano così."""
-        self._visti = {x: None for x in self._visti if not str(x).startswith(inizio)}
+    def dimentica_avvii(self, tranne: set[str]) -> None:
+        """Elimina tutti i segnaposto tranne questi."""
+        self._visti = {x: None for x in self._visti if not str(x).startswith("#") or x in tranne}
 
     def salva(self) -> None:
         segnaposti = [x for x in self._visti if str(x).startswith("#")]
@@ -69,3 +72,4 @@ class Stato:
         self._file_visti.write_text(json.dumps(segnaposti + annunci))
         self._file_prezzi.write_text(json.dumps(prezzi, separators=(",", ":")))
         self._file_parametri.write_text(json.dumps(self.parametri, ensure_ascii=False, indent=1))
+        self._file_argomenti.write_text(json.dumps(self.argomenti, ensure_ascii=False, indent=1))

@@ -8,8 +8,8 @@ import pytest
 from monitor import filtri
 from monitor.__main__ import FILE_REGOLE
 from monitor.annuncio import Annuncio, normalizza
-from monitor.parametri import Esclusione
-from monitor.ricerche import IPAD, MACBOOK, PS5, RICERCHE, elenco_regole
+from monitor.parametri import Esclusione, Parametri, Requisito
+from monitor.ricerche import IPAD, MACBOOK, PS5, REGOLE_GENERICHE, RICERCHE, crea_ricerche, elenco_regole
 
 
 @pytest.fixture(autouse=True)
@@ -119,8 +119,39 @@ def test_esclusioni_dalla_pagina(esclusione, titolo, descrizione, scartato):
 ])
 def test_regola_spenta(ricerca, regola, titolo, campi):
     assert motivo(ricerca, titolo, **campi)
-    spenta = replace(ricerca, parametri=replace(ricerca.parametri, regole_spente=(regola,)))
-    assert motivo(spenta, titolo, **campi) is None
+    for campo in ("regole_spente", "regole_eliminate"):
+        spenta = replace(ricerca, parametri=replace(ricerca.parametri, **{campo: (regola,)}))
+        assert motivo(spenta, titolo, **campi) is None
+
+
+@pytest.mark.parametrize("requisiti, titolo, descrizione, passa", [
+    ([Requisito("titolo", ("2tb",))], "PS5 Pro 2TB", "", True),
+    ([Requisito("titolo", ("2tb",))], "PS5 Pro", "2tb", False),
+    ([Requisito("titolo", ("2tb",))], "PS5 Pro 2tbx", "", False),
+    ([Requisito("descrizione", ("garanzia", "scontrino"))], "PS5 Pro", "Con scontrino", True),   # ne basta una
+    ([Requisito("descrizione", ("garanzia", "scontrino"))], "PS5 Pro garanzia", "", False),
+    ([Requisito("ovunque", ("garanzia",))], "PS5 Pro garanzia", "", True),
+    ([Requisito("titolo", ("2tb",)), Requisito("ovunque", ("garanzia",))], "PS5 Pro 2tb", "", False),   # tutti
+    ([Requisito("titolo", ("2tb",)), Requisito("ovunque", ("garanzia",))], "PS5 Pro 2tb", "In garanzia", True),
+])
+def test_parole_obbligatorie(requisiti, titolo, descrizione, passa):
+    ricerca = replace(PS5, parametri=replace(PS5.parametri, requisiti=tuple(requisiti)))
+    assert (motivo(ricerca, titolo, descrizione=descrizione) is None) is passa
+
+
+@pytest.mark.parametrize("titolo, descrizione, passa", [
+    ("Nintendo Switch OLED", "Come nuova", True),
+    ("Cerco Nintendo Switch", "", False),
+    ("Nintendo Switch guasta", "", False),
+    ("Nintendo Switch", "Pagamento con bonifico", False),
+])
+def test_filtri_delle_ricerche_create_dalla_pagina(titolo, descrizione, passa):
+    ricerca = replace(PS5, parametri=Parametri(prezzo_min=0, prezzo_max=1000), regole=REGOLE_GENERICHE)
+    assert (motivo(ricerca, titolo, descrizione=descrizione) is None) is passa
+
+
+def test_le_righe_sconosciute_senza_testi_si_ignorano():
+    assert len(crea_ricerche([{"ricerca": "x", "prezzo_min": 0, "prezzo_max": 1, "testi": None}])) == len(RICERCHE)
 
 
 class AnnuncioSpiato(Annuncio):
@@ -134,7 +165,7 @@ class AnnuncioSpiato(Annuncio):
 campi_letti = set()
 
 
-@pytest.mark.parametrize("regola", [regola for ricerca in RICERCHE for regola in ricerca.regole],
+@pytest.mark.parametrize("regola", [regola for ricerca in RICERCHE for regola in ricerca.regole] + [*REGOLE_GENERICHE],
                          ids=lambda regola: regola.nome)
 def test_la_pagina_dice_quali_campi_legge_la_regola(regola):
     campi_letti.clear()

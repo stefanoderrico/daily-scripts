@@ -1,12 +1,19 @@
 <script setup>
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import Accesso from './Accesso.vue'
 import SchedaRicerca from './SchedaRicerca.vue'
 import { supabase } from './supabase.js'
 
+const MASSIMO_CREATE = 6 // ogni ricerca allunga il controllo, che deve finire in un paio di minuti
+
 const utente = ref(undefined) // undefined: non si sa ancora; null: accesso non fatto
 const ricerche = ref([])
 const errore = ref('')
+const esito = ref('')
+const staCreando = ref(false)
+
+// Solo le ricerche create da qui hanno i testi nella tabella.
+const create = computed(() => ricerche.value.filter(({ testi }) => testi).length)
 
 // Scatta all'apertura della pagina, all'accesso e all'uscita.
 supabase?.auth.onAuthStateChange((_evento, sessione) => {
@@ -15,9 +22,21 @@ supabase?.auth.onAuthStateChange((_evento, sessione) => {
 
 async function carica() {
   errore.value = ''
-  const { data, error } = await supabase.from('parametri').select().order('posizione')
+  const { data, error } = await supabase.from('parametri').select().order('posizione').order('ricerca')
   if (error) errore.value = 'Non riesco a leggere i parametri. Controlla la connessione e riprova.'
   else ricerche.value = data
+}
+
+function aggiungi(ricerca) {
+  ricerche.value.push(ricerca)
+  staCreando.value = false
+  esito.value = `“${ricerca.ricerca}” creata. Il primo controllo memorizza gli annunci già online, poi arrivano `
+    + 'gli avvisi di quelli nuovi.'
+}
+
+function togli(nome) {
+  ricerche.value = ricerche.value.filter(({ ricerca }) => ricerca !== nome)
+  esito.value = `“${nome}” eliminata.`
 }
 
 watch(utente, (id) => id && carica())
@@ -36,7 +55,16 @@ watch(utente, (id) => id && carica())
       <p v-if="errore" class="errore" role="alert">
         {{ errore }} <button class="testuale" @click="carica">Riprova</button>
       </p>
-      <SchedaRicerca v-for="ricerca in ricerche" :key="ricerca.ricerca" :ricerca="ricerca" />
+      <SchedaRicerca v-for="ricerca in ricerche" :key="ricerca.ricerca" :ricerca="ricerca" @eliminata="togli" />
+
+      <SchedaRicerca v-if="staCreando" @creata="aggiungi" @annullata="staCreando = false" />
+      <template v-else-if="ricerche.length">
+        <p v-if="esito" class="esito" role="status">{{ esito }}</p>
+        <button v-if="create < MASSIMO_CREATE" class="secondario" @click="staCreando = true; esito = ''">
+          + Nuova ricerca
+        </button>
+        <p v-else class="nota">Puoi creare al massimo {{ MASSIMO_CREATE }} ricerche: per farne un’altra eliminane una.</p>
+      </template>
     </template>
   </main>
 </template>

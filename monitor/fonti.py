@@ -58,6 +58,8 @@ class Vinted(Fonte):
     CAMPO = r", (?:brand|modello|condizioni|taglia):"
     MODELLO = re.compile(rf", modello: (.*?)(?={CAMPO}|$)", re.I)
 
+    NESSUN_RISULTATO = 'data-testid="search-empty-state"'
+
     VENDITORE = re.compile(r'\\?"feedback_count\\?":(\d+),\\?"feedback_reputation\\?":([\d.]+)')
     DESCRIZIONE = re.compile(r'"description":("(?:[^"\\]|\\.)*")')
     DESCRIZIONE_META = re.compile(r'<meta[^>]+property="og:description"[^>]+content="([^"]*)"')
@@ -78,7 +80,7 @@ class Vinted(Fonte):
         risposta.raise_for_status()
 
         annunci = self._estrai_annunci(risposta.text)
-        if not annunci:   # queste ricerche hanno sempre risultati: se è vuota qualcosa non va
+        if not annunci and self.NESSUN_RISULTATO not in risposta.text:
             raise RuntimeError("nessun annuncio ricevuto (blocco o pagina cambiata)")
         return annunci
 

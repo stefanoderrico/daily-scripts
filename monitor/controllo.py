@@ -5,12 +5,11 @@ import os
 import random
 import time
 from collections import Counter
-from dataclasses import replace
 
 from . import notifiche, parametri
 from .annuncio import Annuncio
-from .fonti import Fonte, Vinted
-from .ricerche import RICERCHE, Ricerca
+from .fonti import Ebay, Fonte, Vinted
+from .ricerche import Ricerca, crea_ricerche
 from .stato import Stato
 from .traduzione import traduci
 
@@ -30,16 +29,22 @@ class Controllo:
         self.fonti = fonti
         self.stato = stato
         self.avvisi_falliti = 0
+        self.turno_ebay: tuple[str, str] | None = None
 
     def esegui(self) -> None:
         riepilogo = []
         errori = Counter()
         self.avvisi_falliti = 0
         ricerche = ricerche_attive(self.stato)
+        self.turno_ebay = scegli_turno_ebay(ricerche)
+        notifiche.apri_argomenti(ricerche, self.stato.argomenti)
         for ricerca in ricerche:
             for fonte in self.fonti:
+                testi = self._testi(ricerca, fonte)
+                if not testi:
+                    continue
                 try:
-                    letti, segnalati = self._controlla(ricerca, fonte)
+                    letti, segnalati = self._controlla(ricerca, fonte, testi)
                     esito = f"{letti} letti, {segnalati} segnalati"
                 except Exception as errore:   # un sito che non risponde non deve fermare gli altri
                     log.error("Errore %s (%s): %s", fonte.nome, ricerca.nome, errore)
@@ -54,15 +59,16 @@ class Controllo:
             invia_riepilogo(riepilogo)
 
         # Un'eccezione qui fa risultare fallita l'esecuzione su GitHub, che manda una mail.
-        if ricerche and errori[Vinted.nome] == len(ricerche):
+        su_vinted = sum(Vinted.nome in ricerca.parametri.fonti for ricerca in ricerche)
+        if su_vinted and errori[Vinted.nome] == su_vinted:
             raise RuntimeError("Vinted non risponde per nessuna ricerca")
         if self.avvisi_falliti:
             raise RuntimeError(f"{self.avvisi_falliti} avvisi non inviati: riprovo al prossimo giro")
 
-    def _controlla(self, ricerca: Ricerca, fonte: Fonte) -> tuple[int, int]:
+    def _controlla(self, ricerca: Ricerca, fonte: Fonte, testi: tuple[str, ...]) -> tuple[int, int]:
         """Esegue una ricerca su una fonte. Restituisce quanti annunci ha letto e quanti segnalati."""
         letti, segnalati = set(), 0
-        for indice, testo in enumerate(ricerca.testi_per(fonte.nome)):
+        for indice, testo in enumerate(testi):
             if indice:
                 pausa(1, 3)
             annunci = fonte.cerca(ricerca, testo)
@@ -70,24 +76,34 @@ class Controllo:
 
             # La prima volta che si usa un testo gli annunci già online si memorizzano e basta,
             # altrimenti arriverebbero decine di avvisi insieme.
-            segnaposto = f"#init:{ricerca.nome}:{fonte.nome}" + (f":{testo}" if indice else "")
+            segnaposto = ricerca.segnaposto(fonte.nome, testo)
             if self.stato.avviata(segnaposto):
                 segnalati += sum(self._esamina(annuncio, ricerca, fonte) for annuncio in annunci)
             else:
                 log.info("Primo avvio di '%s' (%s) su %s: memorizzo %d annunci senza avvisare",
                          ricerca.nome, testo, fonte.nome, len(annunci))
                 for annuncio in annunci:
-                    self.stato.registra(annuncio)
+                    self.stato.registra(ricerca.chiave(annuncio), annuncio.prezzo)
                 self.stato.segna_avviata(segnaposto)
         return len(letti), segnalati
 
+    def _testi(self, ricerca: Ricerca, fonte: Fonte) -> tuple[str, ...]:
+        """I testi da cercare in questo giro; nessuno se il sito è spento per questa ricerca."""
+        if fonte.nome not in ricerca.parametri.fonti:
+            return ()
+        testi = ricerca.testi_per(fonte.nome)
+        if fonte.nome == Ebay.nome and ricerca.creata_dalla_pagina:
+            return tuple(testo for testo in testi if (ricerca.nome, testo) == self.turno_ebay)
+        return testi
+
     def _esamina(self, annuncio: Annuncio, ricerca: Ricerca, fonte: Fonte) -> bool:
         """Se l'annuncio è nuovo o ribassato e passa i filtri manda l'avviso. True se lo ha mandato."""
+        chiave = ricerca.chiave(annuncio)
         prezzo_precedente = None
-        if self.stato.gia_visto(annuncio):
-            prezzo_precedente = self.stato.ultimo_prezzo(annuncio)
+        if self.stato.gia_visto(chiave):
+            prezzo_precedente = self.stato.ultimo_prezzo(chiave)
             if not ribassato(annuncio.prezzo, prezzo_precedente):
-                self.stato.registra(annuncio)   # aggiorna il prezzo
+                self.stato.registra(chiave, annuncio.prezzo)   # aggiorna il prezzo
                 return False
 
         motivo = ricerca.motivo_titolo(annuncio)
@@ -100,13 +116,13 @@ class Controllo:
                     f"{annuncio.titolo} – {annuncio.url}")
             if motivo:
                 log.info("Scartato %s – %s", riga, motivo)
-            elif notifiche.segnala(annuncio, ricerca, prezzo_precedente):
+            elif notifiche.segnala(annuncio, ricerca, self.stato.argomenti, prezzo_precedente):
                 log.info("%s %s", "NUOVO" if prezzo_precedente is None else "RIBASSO", riga)
             else:
                 self.avvisi_falliti += 1
                 return False
 
-        self.stato.registra(annuncio)
+        self.stato.registra(chiave, annuncio.prezzo)
         return motivo is None
 
     @staticmethod
@@ -131,17 +147,28 @@ def ricerche_attive(stato: Stato) -> list[Ricerca]:
     if parametri.configurati():
         try:
             righe = parametri.scarica()
-            parametri.interpreta(righe)   # se non sono validi non vanno memorizzati
+            crea_ricerche(righe)   # se non sono validi non vanno memorizzati
             stato.parametri = righe
         except Exception as errore:
             log.warning("Parametri non letti da Supabase, uso gli ultimi salvati: %s", errore)
-    scelti = parametri.interpreta(stato.parametri)
-    ricerche = [replace(ricerca, parametri=scelti.get(ricerca.nome, ricerca.parametri)) for ricerca in RICERCHE]
-    for ricerca in ricerche:
-        if not ricerca.parametri.attiva:
-            # Quando verrà riaccesa ripartirà come nuova, senza avvisi per gli annunci già online.
-            stato.dimentica_avvio(f"#init:{ricerca.nome}:")
-    return [ricerca for ricerca in ricerche if ricerca.parametri.attiva]
+    attive = [ricerca for ricerca in crea_ricerche(stato.parametri) if ricerca.parametri.attiva]
+    # Una ricerca o un sito che ora è spento, quando si riaccende riparte come nuovo: senza avvisi per
+    # gli annunci già online.
+    stato.dimentica_avvii(tranne={ricerca.segnaposto(fonte, testo) for ricerca in attive
+                                  for fonte in ricerca.parametri.fonti for testo in ricerca.testi_per(fonte)})
+    return attive
+
+
+def scegli_turno_ebay(ricerche: list[Ricerca]) -> tuple[str, str] | None:
+    """Ricerca e testo da cercare su eBay in questo giro, fra quelli delle ricerche create dalla pagina.
+
+    eBay accetta 5000 richieste al giorno e le ricerche fisse, con un giro ogni 2 minuti, ne usano già circa
+    3000. Le altre quindi si alternano, una per giro: così il consumo non dipende da quante sono.
+    """
+    in_coda = [(ricerca.nome, testo) for ricerca in ricerche
+               if ricerca.creata_dalla_pagina and Ebay.nome in ricerca.parametri.fonti
+               for testo in ricerca.testi_per(Ebay.nome)]
+    return random.choice(in_coda) if in_coda else None
 
 
 def ribassato(prezzo: float, precedente: float | None) -> bool:
@@ -170,6 +197,8 @@ def stampa_prova(fonti: list[Fonte]) -> None:
     """Mostra l'esito dei filtri sul titolo per ogni annuncio online, senza avvisi né memoria."""
     for ricerca in ricerche_attive(Stato()):
         for fonte in fonti:
+            if fonte.nome not in ricerca.parametri.fonti:
+                continue
             for testo in ricerca.testi_per(fonte.nome):
                 for annuncio in fonte.cerca(ricerca, testo):
                     motivo = ricerca.motivo_titolo(annuncio)

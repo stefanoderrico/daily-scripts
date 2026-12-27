@@ -166,8 +166,8 @@
     },
     {
       "id": "guaste",
-      "nome": "Niente console guaste",
-      "spiegazione": "Scarta “per pezzi”, “non funzionante”, “guasta”, “rotta” e “difettosa”.",
+      "nome": "Niente prodotti guasti",
+      "spiegazione": "Scarta “per pezzi”, “non funzionante”, “guasto”, “rotto” e “difettoso”.",
       "dove": [
         "Titolo",
         "Modello (Vinted)"
@@ -186,6 +186,52 @@
       "id": "foto",
       "nome": "Niente foto e stampe",
       "spiegazione": "Su Vinted scarta chi inizia il titolo con “foto” o parla di poster e stampe.",
+      "dove": [
+        "Titolo",
+        "Modello (Vinted)"
+      ]
+    },
+    {
+      "id": "descrizione_gonfiata",
+      "nome": "Niente descrizioni sospette",
+      "spiegazione": "Su Vinted scarta le descrizioni con più di 15 hashtag o più di 2000 caratteri.",
+      "dove": [
+        "Descrizione"
+      ]
+    },
+    {
+      "id": "truffe",
+      "nome": "Niente truffe",
+      "spiegazione": "Scarta chi vende solo la foto, chiede bonifici o contatti privati, propone concorsi o scrive in lingue insolite. Legge anche la traduzione. Meglio lasciarlo acceso.",
+      "dove": [
+        "Titolo",
+        "Descrizione"
+      ]
+    }
+  ],
+  "*": [
+    {
+      "id": "cerco",
+      "nome": "Niente annunci di chi cerca",
+      "spiegazione": "Scarta chi scrive “cerco” o “compro”.",
+      "dove": [
+        "Titolo",
+        "Modello (Vinted)"
+      ]
+    },
+    {
+      "id": "scatola",
+      "nome": "Niente scatole vuote",
+      "spiegazione": "Scarta “solo scatola”, “scatola vuota” e simili.",
+      "dove": [
+        "Titolo",
+        "Modello (Vinted)"
+      ]
+    },
+    {
+      "id": "guaste",
+      "nome": "Niente prodotti guasti",
+      "spiegazione": "Scarta “per pezzi”, “non funzionante”, “guasto”, “rotto” e “difettoso”.",
       "dove": [
         "Titolo",
         "Modello (Vinted)"

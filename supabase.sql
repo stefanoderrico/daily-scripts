@@ -5,33 +5,61 @@
 -- bisogno di una password), ma solo il primo utente registrato può cambiarli.
 
 create table public.parametri (
-    ricerca           text primary key,           -- lo stesso nome usato in monitor/ricerche.py
-    posizione         smallint not null,          -- ordine nella pagina
+    -- lo stesso nome usato in monitor/ricerche.py, oppure quello scelto creando la ricerca dalla pagina
+    ricerca           text primary key check (ricerca ~ '^[^:#\s]([^:]{0,58}[^:\s])?$'),
+    posizione         smallint not null default 100,   -- ordine nella pagina
     attiva            boolean not null default true,
     prezzo_min        integer not null check (prezzo_min >= 0),
     prezzo_max        integer not null,
     prezzo_min_vinted integer check (prezzo_min_vinted between 0 and prezzo_max),
     recensioni_vinted integer not null default 0 check (recensioni_vinted >= 0),
     stelle_vinted     numeric(2, 1) not null default 0 check (stelle_vinted between 0 and 5),
+    fonti             text[] not null default '{Vinted,Subito,eBay}' check (fonti <@ '{Vinted,Subito,eBay}'),
+    -- elenco di {"dove": "titolo" | "descrizione" | "ovunque", "parole": ["…"]}
+    requisiti         jsonb not null default '[]' check (jsonb_typeof(requisiti) = 'array'),
     -- elenco di {"dove": "titolo" | "descrizione" | "ovunque", "parole": ["…"], "in_ordine": false}
     esclusioni        jsonb not null default '[]' check (jsonb_typeof(esclusioni) = 'array'),
     regole_spente     text[] not null default '{}',   -- id delle regole di monitor/ricerche.py
-    proprietario      uuid not null references auth.users,
-    check (prezzo_min <= prezzo_max)
+    regole_eliminate  text[] not null default '{}',   -- come sopra, ma la pagina non le mostra più nell'elenco
+
+    -- Solo per le ricerche create dalla pagina: per le altre stanno in monitor/ricerche.py.
+    testi             text[] check (cardinality(testi) between 1 and 3),
+    categoria_subito  text check (categoria_subito ~ '^[a-z-]+$'),   -- ultima parte dell'indirizzo
+    categoria_vinted  integer,                                       -- numero della categoria; null = tutte
+
+    proprietario      uuid not null default auth.uid() references auth.users,
+    check (prezzo_min <= prezzo_max),
+    check ((testi is null) = (categoria_subito is null))
 );
 
 -- Row Level Security: ogni accesso è negato, tranne quelli permessi qui sotto.
 alter table public.parametri enable row level security;
 
 grant select on public.parametri to anon, authenticated;
-grant update (attiva, prezzo_min, prezzo_max, prezzo_min_vinted, recensioni_vinted, stelle_vinted, esclusioni,
-              regole_spente)
+grant update (attiva, prezzo_min, prezzo_max, prezzo_min_vinted, recensioni_vinted, stelle_vinted, fonti,
+              requisiti, esclusioni, regole_spente, regole_eliminate, testi, categoria_subito, categoria_vinted)
     on public.parametri to authenticated;
+grant insert (ricerca, attiva, prezzo_min, prezzo_max, prezzo_min_vinted, recensioni_vinted, stelle_vinted, fonti,
+              requisiti, esclusioni, regole_spente, regole_eliminate, testi, categoria_subito, categoria_vinted)
+    on public.parametri to authenticated;
+grant delete on public.parametri to authenticated;
 
 create policy "lettura per tutti" on public.parametri
     for select to anon, authenticated using (true);
 create policy "modifica solo del proprietario" on public.parametri
     for update to authenticated using (auth.uid() = proprietario);
+
+-- Chi ha già almeno una riga. Con "security definer" la funzione legge la tabella senza passare dalle regole
+-- qui sopra: altrimenti la regola di inserimento, che la usa, richiamerebbe sé stessa.
+create function public.e_proprietario() returns boolean
+    language sql stable security definer set search_path = ''
+    return exists (select from public.parametri where proprietario = auth.uid());
+
+-- Si creano e si eliminano solo le ricerche della pagina, riconoscibili dai testi.
+create policy "creazione solo del proprietario" on public.parametri
+    for insert to authenticated with check (public.e_proprietario() and testi is not null);
+create policy "eliminazione solo del proprietario" on public.parametri
+    for delete to authenticated using (auth.uid() = proprietario and testi is not null);
 
 -- Valori di partenza: gli stessi di monitor/ricerche.py.
 insert into public.parametri

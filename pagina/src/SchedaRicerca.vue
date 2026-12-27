@@ -1,52 +1,95 @@
 <script setup>
 import { computed, ref } from 'vue'
-import Esclusioni from './Esclusioni.vue'
+import categorie from './categorie.json'
+import Condizioni from './Condizioni.vue'
 import regoleDiOgniRicerca from './regole.json' // generato da "python -m monitor --regole"
 import { supabase } from './supabase.js'
 
-const props = defineProps({ ricerca: { type: Object, required: true } })
-const regole = regoleDiOgniRicerca[props.ricerca.ricerca] ?? []
+// Senza "ricerca" la scheda serve a crearne una nuova.
+const props = defineProps({ ricerca: { type: Object, default: null } })
+const emit = defineEmits(['creata', 'annullata', 'eliminata'])
 
-// Solo questi campi si possono cambiare: gli altri il database li rifiuta.
-const CAMPI = ['attiva', 'prezzo_min', 'prezzo_max', 'prezzo_min_vinted', 'recensioni_vinted', 'stelle_vinted',
-  'esclusioni', 'regole_spente']
-const copia = (riga) => Object.fromEntries(CAMPI.map((campo) => [campo, riga[campo]]))
+const FONTI = ['Vinted', 'Subito', 'eBay']
+const MASSIMO_TESTI = 3
 
-const salvati = ref(copia(props.ricerca))
-const valori = ref(copia(props.ricerca)) // quelli nel modulo, finché non si salva
+// Valori di partenza di una ricerca nuova. Sono anche i soli campi che si possono cambiare: gli altri il
+// database li rifiuta.
+const INIZIALI = {
+  attiva: true, fonti: FONTI, testi: [''], categoria_subito: 'usato', categoria_vinted: null,
+  prezzo_min: 0, prezzo_max: '', prezzo_min_vinted: null, recensioni_vinted: 6, stelle_vinted: 4.5,
+  requisiti: [], esclusioni: [], regole_spente: [], regole_eliminate: [],
+}
+// Copia anche gli elenchi, che altrimenti sarebbero in comune fra i valori salvati e quelli nel modulo.
+const copia = (riga) =>
+  JSON.parse(JSON.stringify(Object.fromEntries(Object.keys(INIZIALI).map((campo) => [campo, riga[campo]]))))
+
+const nuova = !props.ricerca
+const nome = ref(props.ricerca?.ricerca ?? '')
+const regole = regoleDiOgniRicerca[nome.value] ?? regoleDiOgniRicerca['*']
+
+const salvati = ref(copia(props.ricerca ?? INIZIALI))
+const valori = ref(copia(salvati.value)) // quelli nel modulo, finché non si salva
 const modificata = computed(() => JSON.stringify(valori.value) !== JSON.stringify(salvati.value))
-const aperta = ref(false)
+const aperta = ref(nuova)
+const daConfermare = ref(false) // l'eliminazione della ricerca
 const esito = ref('')
 const errore = ref('')
 const inCorso = ref(false)
 
+const suVinted = computed(() => valori.value.fonti.includes('Vinted'))
+const regoleVisibili = computed(() => regole.filter(({ id }) => !valori.value.regole_eliminate.includes(id)))
+const regoleEliminate = computed(() => regole.filter(({ id }) => valori.value.regole_eliminate.includes(id)))
+
 const riassunto = computed(() => {
-  if (!valori.value.attiva) return 'Spenta, nessun avviso'
-  const { prezzo_min, prezzo_max, esclusioni } = valori.value
-  const accese = regole.filter(({ id }) => !valori.value.regole_spente.includes(id)).length
-  const filtri = accese === regole.length ? `${accese} filtri accesi` : `${accese} filtri accesi su ${regole.length}`
-  const mie = esclusioni.length ? ` · ${esclusioni.length} tue` : ''
-  return `${prezzo_min}–${prezzo_max} € · ${filtri}${mie}`
+  const { attiva, fonti, prezzo_min, prezzo_max, requisiti, esclusioni, regole_spente } = valori.value
+  if (!attiva) return 'Spenta, nessun avviso'
+  if (!fonti.length) return 'Nessun portale, nessun avviso'
+  const totale = regoleVisibili.value.length
+  const accese = regoleVisibili.value.filter(({ id }) => !regole_spente.includes(id)).length
+  const mie = requisiti.length + esclusioni.length
+  return [
+    `${prezzo_min}–${prezzo_max} €`,
+    fonti.length < FONTI.length && fonti.join(' e '),
+    accese === totale ? `${accese} filtri accesi` : `${accese} filtri accesi su ${totale}`,
+    mie && `${mie} ${mie === 1 ? 'tuo' : 'tuoi'}`,
+  ].filter(Boolean).join(' · ')
 })
 
 async function salva() {
   inCorso.value = true
   errore.value = ''
-  const { data, error } = await supabase.from('parametri').update(valori.value)
-    .eq('ricerca', props.ricerca.ricerca).select().single()
+  const testi = valori.value.testi?.map((testo) => testo.trim()).filter(Boolean) ?? null
+  const riga = { ...valori.value, testi }
+  const tabella = supabase.from('parametri')
+  const richiesta = nuova ? tabella.insert({ ...riga, ricerca: nome.value.trim() })
+    : tabella.update(riga).eq('ricerca', nome.value)
+  const { data, error } = await richiesta.select().single()
+  inCorso.value = false
   if (error) {
-    errore.value = 'Modifiche non salvate. Controlla la connessione e riprova.'
+    errore.value = error.code === '23505' ? 'Esiste già una ricerca con questo nome.'
+      : 'Modifiche non salvate. Controlla la connessione e riprova.'
+  } else if (nuova) {
+    emit('creata', data)
   } else {
     salvati.value = copia(data)
     valori.value = copia(data)
     esito.value = 'Salvato. Vale dal prossimo controllo, entro qualche minuto.'
   }
-  inCorso.value = false
 }
 
 function annulla() {
-  valori.value = { ...salvati.value }
+  if (nuova) return emit('annullata')
+  valori.value = copia(salvati.value)
   errore.value = ''
+}
+
+async function elimina() {
+  inCorso.value = true
+  errore.value = ''
+  const { error } = await supabase.from('parametri').delete().eq('ricerca', nome.value).select().single()
+  inCorso.value = false
+  if (error) errore.value = 'Ricerca non eliminata. Controlla la connessione e riprova.'
+  else emit('eliminata', nome.value)
 }
 
 // Un campo numerico svuotato vale "": per il minimo di Vinted significa "come il minimo normale".
@@ -54,26 +97,81 @@ function cambiaMinimoVinted(evento) {
   valori.value.prezzo_min_vinted = evento.target.value === '' ? null : Number(evento.target.value)
 }
 
-// Si ricostruisce l'elenco nell'ordine delle regole: così spegnere e riaccendere non risulta una modifica.
-function cambiaRegola(id, accesa) {
-  valori.value.regole_spente = regole.map((regola) => regola.id)
-    .filter((altra) => (altra === id ? !accesa : valori.value.regole_spente.includes(altra)))
+// Aggiunge o toglie una voce da un elenco, ricostruendolo sempre nello stesso ordine: così spegnere e
+// riaccendere qualcosa non risulta una modifica.
+function cambia(campo, tutte, voce, presente) {
+  valori.value[campo] = tutte.filter((altra) => (altra === voce ? presente : valori.value[campo].includes(altra)))
+}
+const cambiaRegola = (campo, id, presente) => cambia(campo, regole.map((regola) => regola.id), id, presente)
+
+function ripristina(id) {
+  cambiaRegola('regole_eliminate', id, false)
+  cambiaRegola('regole_spente', id, false)
 }
 </script>
 
 <template>
   <!-- "invalid" scatta anche a scheda chiusa: la si apre per mostrare il campo da correggere -->
   <form class="scheda" @submit.prevent="salva" @invalid.capture="aperta = true">
-    <div class="titolo">
+    <h2 v-if="nuova">Nuova ricerca</h2>
+    <div v-else class="titolo">
       <button type="button" class="apri" :aria-expanded="aperta" @click="aperta = !aperta">
-        <h2>{{ ricerca.ricerca }}</h2>
+        <h2>{{ nome }}</h2>
         <span class="nota">{{ riassunto }}</span>
       </button>
-      <input v-model="valori.attiva" type="checkbox" role="switch" :aria-label="`Ricerca ${ricerca.ricerca} attiva`">
+      <input v-model="valori.attiva" type="checkbox" role="switch" :aria-label="`Ricerca ${nome} attiva`">
     </div>
 
     <div v-show="aperta" class="dettagli">
       <p v-if="!valori.attiva" class="nota">Quando la riaccendi, gli annunci già online non vengono segnalati.</p>
+
+      <section v-if="valori.testi">
+        <h3>Che cosa cercare</h3>
+        <label v-if="nuova">Nome
+          <input v-model="nome" type="text" maxlength="60" pattern="\s*[^:#\s][^:]*" required
+                 title="Non può contenere i due punti né iniziare con #" placeholder="Nintendo Switch OLED">
+          <span>Compare negli avvisi e diventa il titolo della sezione su Telegram. Poi non si cambia.</span>
+        </label>
+        <label v-for="(_, indice) in valori.testi" :key="indice">
+          {{ indice ? 'Oppure' : 'Testo da cercare' }}
+          <input v-model="valori.testi[indice]" type="text" autocapitalize="none" maxlength="80" :required="!indice"
+                 pattern=".*\S.*" title="Scrivi almeno una parola" placeholder="switch oled">
+        </label>
+        <button v-if="valori.testi.length < MASSIMO_TESTI" type="button" class="testuale" @click="valori.testi.push('')">
+          + Aggiungi un altro modo di scriverlo
+        </button>
+        <label v-if="suVinted">Categoria su Vinted
+          <select v-model="valori.categoria_vinted">
+            <option :value="null">Tutte le categorie</option>
+            <optgroup v-for="gruppo in categorie.vinted" :key="gruppo.nome" :label="gruppo.nome">
+              <option v-for="{ id, nome: categoria } in gruppo.voci" :key="id" :value="id">{{ categoria }}</option>
+            </optgroup>
+          </select>
+        </label>
+        <label v-if="valori.fonti.includes('Subito')">Categoria su Subito
+          <select v-model="valori.categoria_subito">
+            <option v-for="{ id, nome: categoria } in categorie.subito" :key="id" :value="id">{{ categoria }}</option>
+          </select>
+        </label>
+        <p v-if="!nuova" class="nota">
+          Se cambi testo o categoria, gli annunci già online non vengono segnalati.
+        </p>
+      </section>
+
+      <section>
+        <h3>Portali</h3>
+        <div class="scelte">
+          <label v-for="fonte in FONTI" :key="fonte">
+            <input type="checkbox" :checked="valori.fonti.includes(fonte)"
+                   @change="cambia('fonti', FONTI, fonte, $event.target.checked)"> {{ fonte }}
+          </label>
+        </div>
+        <p v-if="!valori.fonti.length" class="nota">Senza portali questa ricerca non manda avvisi.</p>
+        <p v-if="valori.testi && valori.fonti.includes('eBay')" class="nota">
+          Su eBay le ricerche create da qui si alternano, una per controllo: se sono molte gli avvisi tardano di
+          qualche minuto.
+        </p>
+      </section>
 
       <section>
         <h3>Prezzo</h3>
@@ -86,13 +184,13 @@ function cambiaRegola(id, accesa) {
             <input v-model.number="valori.prezzo_max" type="number" inputmode="numeric" min="1" max="100000" required>
           </label>
         </div>
-        <label>Minimo su Vinted (€)
+        <label v-if="suVinted">Minimo su Vinted (€)
           <input :value="valori.prezzo_min_vinted" type="number" inputmode="numeric" min="0" :max="valori.prezzo_max"
                  :placeholder="`${valori.prezzo_min}, come sopra`" @input="cambiaMinimoVinted">
         </label>
       </section>
 
-      <section>
+      <section v-if="suVinted">
         <h3>Venditori su Vinted</h3>
         <div class="coppia">
           <label>Recensioni minime
@@ -110,7 +208,7 @@ function cambiaRegola(id, accesa) {
       <section>
         <h3>Filtri</h3>
         <ul class="elenco">
-          <li v-for="regola in regole" :key="regola.id">
+          <li v-for="regola in regoleVisibili" :key="regola.id">
             <label class="riga">
               <span>
                 <strong>{{ regola.nome }}</strong>
@@ -120,23 +218,54 @@ function cambiaRegola(id, accesa) {
                 </span>
               </span>
               <input type="checkbox" role="switch" :checked="!valori.regole_spente.includes(regola.id)"
-                     :aria-label="regola.nome" @change="cambiaRegola(regola.id, $event.target.checked)">
+                     :aria-label="regola.nome" @change="cambiaRegola('regole_spente', regola.id, !$event.target.checked)">
             </label>
+            <button type="button" class="testuale" :aria-label="`Elimina il filtro ${regola.nome}`"
+                    @click="cambiaRegola('regole_eliminate', regola.id, true)">Elimina</button>
           </li>
         </ul>
+        <details v-if="regoleEliminate.length">
+          <summary>Filtri eliminati ({{ regoleEliminate.length }})</summary>
+          <ul class="elenco">
+            <li v-for="regola in regoleEliminate" :key="regola.id" class="riga">
+              <span>{{ regola.nome }}</span>
+              <button type="button" class="testuale" :aria-label="`Ripristina il filtro ${regola.nome}`"
+                      @click="ripristina(regola.id)">Ripristina</button>
+            </li>
+          </ul>
+        </details>
       </section>
 
       <section>
-        <h3>Le tue esclusioni</h3>
-        <Esclusioni v-model="valori.esclusioni" />
+        <h3>Parole obbligatorie</h3>
+        <Condizioni v-model="valori.requisiti" tipo="requisiti" />
       </section>
+
+      <section>
+        <h3>Parole da escludere</h3>
+        <Condizioni v-model="valori.esclusioni" tipo="esclusioni" />
+      </section>
+
+      <template v-if="valori.testi && !nuova">
+        <button v-if="!daConfermare" type="button" class="testuale pericolo" @click="daConfermare = true">
+          Elimina questa ricerca
+        </button>
+        <div v-else class="nuova">
+          <p>Eliminare “{{ nome }}” con tutti i suoi filtri? Non si può annullare.</p>
+          <div class="coppia">
+            <button type="button" class="secondario" :disabled="inCorso" @click="daConfermare = false">No, tienila</button>
+            <button type="button" class="principale pericolo" :disabled="inCorso" @click="elimina">Elimina</button>
+          </div>
+        </div>
+      </template>
     </div>
 
-    <p v-if="esito && !modificata" class="esito" role="status">{{ esito }}</p>
-    <div v-if="modificata" class="azioni">
+    <div v-if="modificata || nuova" class="azioni">
       <p v-if="errore" class="errore" role="alert">{{ errore }}</p>
       <button type="button" class="testuale" :disabled="inCorso" @click="annulla">Annulla</button>
-      <button class="principale" :disabled="inCorso">Salva</button>
+      <button class="principale" :disabled="inCorso">{{ nuova ? 'Crea la ricerca' : 'Salva' }}</button>
     </div>
+    <p v-else-if="errore" class="errore" role="alert">{{ errore }}</p>
+    <p v-else-if="esito" class="esito" role="status">{{ esito }}</p>
   </form>
 </template>

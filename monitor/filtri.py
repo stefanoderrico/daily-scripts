@@ -13,7 +13,7 @@ import re
 from collections.abc import Callable, Iterable
 
 from .annuncio import Annuncio
-from .parametri import Esclusione
+from .parametri import Condizione, Esclusione, Requisito
 from .traduzione import traduci
 
 Filtro = Callable[[Annuncio], str | None]
@@ -99,24 +99,37 @@ POCO_DOPO = rf"{SPAZIO}(?:\w+{SPAZIO}){{0,3}}"
 
 
 def esclude_combinazione(esclusione: Esclusione) -> Filtro:
-    """Il filtro per un'esclusione aggiunta dalla pagina web.
-
-    Le parole si cercano intere ("pro" non trova "protezione") e senza distinguere le maiuscole.
-    """
+    """Il filtro per un'esclusione aggiunta dalla pagina web."""
     schemi = [_parola_intera(parola) for parola in esclusione.parole]
     if esclusione.in_ordine:
         schemi = [POCO_DOPO.join(schemi)]
 
     def filtro(annuncio: Annuncio) -> str | None:
-        titolo, descrizione = annuncio.titolo_e_modello, annuncio.descrizione or ""
-        testo = {"titolo": titolo, "descrizione": descrizione, "ovunque": f"{titolo}\n{descrizione}"}[esclusione.dove]
+        testo = _testo_di(annuncio, esclusione)
         if all(re.search(schema, testo, re.I) for schema in schemi):
             return f"esclusione aggiunta: {' + '.join(esclusione.parole)}"
         return None
     return filtro
 
 
+def richiede_una(requisito: Requisito) -> Filtro:
+    """Il filtro per le parole obbligatorie aggiunte dalla pagina web: ne basta una."""
+    schemi = [_parola_intera(parola) for parola in requisito.parole]
+
+    def filtro(annuncio: Annuncio) -> str | None:
+        if _cerca(schemi, _testo_di(annuncio, requisito)) is None:
+            return f"manca: {' / '.join(requisito.parole)}"
+        return None
+    return filtro
+
+
+def _testo_di(annuncio: Annuncio, condizione: Condizione) -> str:
+    titolo, descrizione = annuncio.titolo_e_modello, annuncio.descrizione or ""
+    return {"titolo": titolo, "descrizione": descrizione, "ovunque": f"{titolo}\n{descrizione}"}[condizione.dove]
+
+
 def _parola_intera(parola: str) -> str:
+    """Cerca la parola solo se è intera: "pro" non si trova in "protezione"."""
     schema = r"\s+".join(re.escape(pezzo) for pezzo in parola.replace("’", "'").split())
     return rf"(?<!\w){schema}(?!\w)".replace("'", "['’]")   # la tastiera dell'iPhone scrive ’
 
