@@ -8,7 +8,7 @@ import pytest
 from monitor import filtri
 from monitor.__main__ import FILE_REGOLE
 from monitor.annuncio import Annuncio, normalizza
-from monitor.parametri import Esclusione, Parametri, Requisito
+from monitor.parametri import Condizione, Parametri, interpreta
 from monitor.ricerche import IPAD, MACBOOK, PS5, REGOLE_GENERICHE, RICERCHE, crea_ricerche, elenco_regole
 
 
@@ -91,24 +91,47 @@ def test_lingua_insolita(monkeypatch):
     assert motivo(PS5, "PS5 Pro", descrizione="troppo corta") is None
 
 
-@pytest.mark.parametrize("esclusione, titolo, descrizione, scartato", [
-    (Esclusione("titolo", ("digital",)), "PS5 Pro Digital", "", True),
-    (Esclusione("titolo", ("digital",)), "PS5 Pro digitale", "digital", False),      # solo parole intere
-    (Esclusione("titolo", ("(nuova!)",)), "PS5 Pro 2TB (nuova!)", "", True),
-    (Esclusione("descrizione", ("graffi",)), "PS5 Pro graffi", "perfetta", False),
-    (Esclusione("descrizione", ("graffi",)), "PS5 Pro", "Con graffi", True),
-    (Esclusione("descrizione", ("dell'usato",)), "PS5 Pro", "Mercato dell’usato", True),
-    (Esclusione("ovunque", ("senza", "cavi")), "PS5 Pro senza scatola", "mancano i cavi", True),
-    (Esclusione("ovunque", ("senza", "cavi")), "PS5 Pro senza scatola", "", False),
-    (Esclusione("descrizione", ("senza", "cavi"), True), "PS5 Pro", "Senza i suoi cavi", True),
-    (Esclusione("descrizione", ("cavi", "senza"), True), "PS5 Pro", "Senza i suoi cavi", False),
-    (Esclusione("descrizione", ("senza", "cavi"), True), "PS5 Pro", "Senza graffi, cavi inclusi", False),
-    (Esclusione("descrizione", ("senza", "cavi"), True), "PS5 Pro", "Senza uno due tre quattro cavi", False),
-    (Esclusione("ovunque", ("senza", "cavi"), True), "PS5 Pro senza", "cavi", False),   # testi diversi
+SENZA_CAVI = [[["senza"], ["cavi"]]]                                           # senza → cavi
+RITIRO_SENZA_CAVI = [[["senza"], ["cavi", "caricatore"]], [["ritiro", "a mano"]]]   # il caso più complesso
+
+
+@pytest.mark.parametrize("dove, blocchi, titolo, descrizione, scartato", [
+    ("titolo", [[["digital"]]], "PS5 Pro Digital", "", True),
+    ("titolo", [[["digital"]]], "PS5 Pro digitale", "digital", False),      # solo parole intere
+    ("titolo", [[["(nuova!)"]]], "PS5 Pro 2TB (nuova!)", "", True),
+    ("descrizione", [[["graffi"]]], "PS5 Pro graffi", "perfetta", False),
+    ("descrizione", [[["graffi"]]], "PS5 Pro", "Con graffi", True),
+    ("descrizione", [[["dell'usato"]]], "PS5 Pro", "Mercato dell’usato", True),
+    ("descrizione", [[["graffi", "segni d'uso"]]], "PS5 Pro", "Ha segni d'uso", True),
+    ("ovunque", [[["senza"]], [["cavi"]]], "PS5 Pro senza scatola", "mancano i cavi", True),
+    ("ovunque", [[["senza"]], [["cavi"]]], "PS5 Pro senza scatola", "", False),
+    ("descrizione", SENZA_CAVI, "PS5 Pro", "Senza i suoi cavi", True),
+    ("descrizione", SENZA_CAVI, "PS5 Pro", "I cavi, senza scatola", False),
+    ("descrizione", SENZA_CAVI, "PS5 Pro", "Senza graffi, cavi inclusi", False),
+    ("descrizione", SENZA_CAVI, "PS5 Pro", "Senza uno due tre quattro cavi", False),
+    ("ovunque", SENZA_CAVI, "PS5 Pro senza", "cavi", False),                # testi diversi
+    ("descrizione", RITIRO_SENZA_CAVI, "PS5 Pro", "Ritiro a Roma. Senza caricatore", True),
+    ("descrizione", RITIRO_SENZA_CAVI, "PS5 Pro", "Consegna a mano, senza i cavi", True),
+    ("descrizione", RITIRO_SENZA_CAVI, "PS5 Pro", "Senza cavi", False),
+    ("descrizione", RITIRO_SENZA_CAVI, "PS5 Pro", "Ritiro a Roma, cavi inclusi", False),
 ])
-def test_esclusioni_dalla_pagina(esclusione, titolo, descrizione, scartato):
-    ricerca = replace(PS5, parametri=replace(PS5.parametri, esclusioni=(esclusione,)))
-    assert bool(motivo(ricerca, titolo, descrizione=descrizione)) is scartato
+def test_condizioni_dalla_pagina(dove, blocchi, titolo, descrizione, scartato):
+    """La stessa condizione scarta un annuncio se è da escludere, lo lascia passare se è obbligatoria."""
+    condizione = Condizione(dove, blocchi)
+    da_escludere = replace(PS5, parametri=replace(PS5.parametri, esclusioni=(condizione,)))
+    obbligatoria = replace(PS5, parametri=replace(PS5.parametri, requisiti=(condizione,)))
+    assert bool(motivo(da_escludere, titolo, descrizione=descrizione)) is scartato
+    assert bool(motivo(obbligatoria, titolo, descrizione=descrizione)) is not scartato
+
+
+def test_condizioni_salvate_prima_dei_blocchi():
+    riga = {"ricerca": "PS5 Pro", "prezzo_min": 0, "prezzo_max": 1,
+            "requisiti": [{"dove": "titolo", "parole": ["a", "b"], "nome": "x"}],
+            "esclusioni": [{"dove": "titolo", "parole": ["a", "b"], "in_ordine": False},
+                           {"dove": "titolo", "parole": ["a", "b"], "in_ordine": True}]}
+    parametri = interpreta([riga])["PS5 Pro"]
+    assert parametri.requisiti == (Condizione("titolo", [[["a", "b"]]], "x"),)
+    assert [str(esclusione) for esclusione in parametri.esclusioni] == ["a + b", "a → b"]
 
 
 @pytest.mark.parametrize("ricerca, regola, titolo, campi", [
@@ -124,19 +147,11 @@ def test_regola_spenta(ricerca, regola, titolo, campi):
         assert motivo(spenta, titolo, **campi) is None
 
 
-@pytest.mark.parametrize("requisiti, titolo, descrizione, passa", [
-    ([Requisito("titolo", ("2tb",))], "PS5 Pro 2TB", "", True),
-    ([Requisito("titolo", ("2tb",))], "PS5 Pro", "2tb", False),
-    ([Requisito("titolo", ("2tb",))], "PS5 Pro 2tbx", "", False),
-    ([Requisito("descrizione", ("garanzia", "scontrino"))], "PS5 Pro", "Con scontrino", True),   # ne basta una
-    ([Requisito("descrizione", ("garanzia", "scontrino"))], "PS5 Pro garanzia", "", False),
-    ([Requisito("ovunque", ("garanzia",))], "PS5 Pro garanzia", "", True),
-    ([Requisito("titolo", ("2tb",)), Requisito("ovunque", ("garanzia",))], "PS5 Pro 2tb", "", False),   # tutti
-    ([Requisito("titolo", ("2tb",)), Requisito("ovunque", ("garanzia",))], "PS5 Pro 2tb", "In garanzia", True),
-])
-def test_parole_obbligatorie(requisiti, titolo, descrizione, passa):
-    ricerca = replace(PS5, parametri=replace(PS5.parametri, requisiti=tuple(requisiti)))
-    assert (motivo(ricerca, titolo, descrizione=descrizione) is None) is passa
+def test_condizioni_obbligatorie_valgono_tutte():
+    requisiti = (Condizione("titolo", [[["2tb"]]]), Condizione("ovunque", [[["garanzia"]]]))
+    ricerca = replace(PS5, parametri=replace(PS5.parametri, requisiti=requisiti))
+    assert motivo(ricerca, "PS5 Pro 2tb") == "manca: garanzia"
+    assert motivo(ricerca, "PS5 Pro 2tb", descrizione="In garanzia") is None
 
 
 @pytest.mark.parametrize("titolo, descrizione, passa", [

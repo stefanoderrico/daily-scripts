@@ -166,8 +166,10 @@ def test_parametri_non_validi_non_vengono_memorizzati(giro, avvisi, pagina):
 
 
 @pytest.mark.parametrize("esclusione", [
-    {"dove": "titolo", "parole": [""], "in_ordine": False},      # scarterebbe tutto
-    {"dove": "prezzo", "parole": ["x"], "in_ordine": False},
+    {"dove": "titolo", "blocchi": [[[""]]]},      # scarterebbero tutto
+    {"dove": "titolo", "blocchi": [[["x"]], []]},
+    {"dove": "titolo", "blocchi": []},
+    {"dove": "prezzo", "blocchi": [[["x"]]]},
 ])
 def test_esclusione_non_valida(giro, avvisi, pagina, esclusione):
     pagina["esclusioni"] = [esclusione]
@@ -176,9 +178,9 @@ def test_esclusione_non_valida(giro, avvisi, pagina, esclusione):
 
 
 def test_condizioni_con_e_senza_nome(giro, avvisi, pagina):
-    pagina["esclusioni"] = [{"dove": "titolo", "parole": ["rotto"], "in_ordine": False, "nome": "Rotti"},
-                            {"dove": "titolo", "parole": ["guasto"], "in_ordine": False}]
-    pagina["requisiti"] = [{"dove": "titolo", "parole": ["macbook"], "nome": "Solo Mac"}]
+    pagina["esclusioni"] = [{"dove": "titolo", "blocchi": [[["rotto"]]], "nome": "Rotti"},
+                            {"dove": "titolo", "blocchi": [[["guasto"]]]}]
+    pagina["requisiti"] = [{"dove": "titolo", "blocchi": [[["macbook"]]], "nome": "Solo Mac"}]
     giro(macbook(2), replace(macbook(3), titolo="MacBook Pro 16 rotto"),
          replace(macbook(4), titolo="MacBook Pro 16 guasto"))
     assert avvisi == [(2, None)]

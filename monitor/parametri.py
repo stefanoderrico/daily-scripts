@@ -6,7 +6,7 @@ Supabase e il monitor li rilegge a ogni giro.
 """
 
 import json
-from dataclasses import dataclass, field, fields
+from dataclasses import dataclass, fields
 from pathlib import Path
 
 from curl_cffi import requests
@@ -19,27 +19,26 @@ SUPABASE = json.loads((Path(__file__).resolve().parent.parent / "supabase.json")
 
 @dataclass(frozen=True)
 class Condizione:
-    """Parole o frasi da cercare in un annuncio: testo normale, non espressioni regolari."""
+    """Un filtro aggiunto dalla pagina web. Vale se nell'annuncio si trovano tutti i suoi blocchi.
+
+    Un blocco è fatto di uno o più passi, da trovare uno poco dopo l'altro; un passo è un elenco di parole o
+    frasi alternative. In parole semplici, "senza → cavi / caricatore, e in un punto qualsiasi ritiro" si scrive
+        [[["senza"], ["cavi", "caricatore"]], [["ritiro"]]]
+    """
     dove: str                              # "titolo", "descrizione" oppure "ovunque"
-    parole: tuple[str, ...]
-    nome: str = field(default="", kw_only=True)   # facoltativo, serve solo a riconoscerla nella pagina
+    blocchi: list[list[list[str]]]         # testo normale, non espressioni regolari
+    nome: str = ""                         # facoltativo, serve solo a riconoscerlo nella pagina
 
     def __post_init__(self) -> None:
         if self.dove not in ("titolo", "descrizione", "ovunque"):
             raise ValueError(f"condizione su un campo sconosciuto: {self.dove}")
-        if not self.parole or not all(parola.strip() for parola in self.parole):
+        passi = [passo for blocco in self.blocchi for passo in blocco]
+        completa = self.blocchi and all(self.blocchi) and all(passi)
+        if not completa or not all(parola.strip() for passo in passi for parola in passo):
             raise ValueError("condizione senza parole")   # una parola vuota si trova in ogni annuncio
 
-
-@dataclass(frozen=True)
-class Requisito(Condizione):
-    """L'annuncio deve contenere almeno una delle parole."""
-
-
-@dataclass(frozen=True)
-class Esclusione(Condizione):
-    """L'annuncio si scarta se contiene tutte le parole."""
-    in_ordine: bool = False                # vicine e in quest'ordine, invece che in un punto qualsiasi
+    def __str__(self) -> str:
+        return " + ".join(" → ".join(" / ".join(passo) for passo in blocco) for blocco in self.blocchi)
 
 
 @dataclass(frozen=True)
@@ -51,8 +50,8 @@ class Parametri:
     recensioni_vinted: int = 0             # minimo per i venditori di Vinted; 0 = nessun limite
     stelle_vinted: float = 0
     fonti: tuple[str, ...] = FONTI
-    requisiti: tuple[Requisito, ...] = ()     # aggiunti a mano; devono valere tutti
-    esclusioni: tuple[Esclusione, ...] = ()   # aggiunte a mano; basta che ne valga una
+    requisiti: tuple[Condizione, ...] = ()    # aggiunti a mano; devono valere tutti
+    esclusioni: tuple[Condizione, ...] = ()   # aggiunte a mano; basta che ne valga una
     regole_spente: tuple[str, ...] = ()    # id delle regole di ricerche.py da non applicare
     regole_eliminate: tuple[str, ...] = () # come sopra, ma la pagina non le mostra più nell'elenco
     attiva: bool = True
@@ -81,7 +80,20 @@ def interpreta(righe: list[dict]) -> dict[str, Parametri]:
     parametri = {}
     for riga in righe:
         valori = {campo.name: riga[campo.name] for campo in fields(Parametri) if campo.name in riga}
-        valori["requisiti"] = tuple(Requisito(**requisito) for requisito in valori.get("requisiti", ()))
-        valori["esclusioni"] = tuple(Esclusione(**esclusione) for esclusione in valori.get("esclusioni", ()))
+        for elenco in ("requisiti", "esclusioni"):
+            valori[elenco] = tuple(_condizione(**condizione) for condizione in valori.get(elenco, ()))
         parametri[riga["ricerca"]] = Parametri(**valori)
     return parametri
+
+
+def _condizione(dove: str, blocchi: list | None = None, nome: str = "", parole: list[str] = (),
+                in_ordine: bool | None = None) -> Condizione:
+    """Accetta anche i filtri salvati prima che esistessero i blocchi, con un solo elenco di parole."""
+    if blocchi is None:
+        if in_ordine is None:   # parole obbligatorie: ne basta una
+            blocchi = [[parole]]
+        elif in_ordine:         # parole da escludere, una dopo l'altra
+            blocchi = [[[parola] for parola in parole]]
+        else:                   # parole da escludere, in un punto qualsiasi
+            blocchi = [[[parola]] for parola in parole]
+    return Condizione(dove, blocchi, nome)
