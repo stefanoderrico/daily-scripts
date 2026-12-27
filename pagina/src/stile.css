@@ -21,12 +21,13 @@ body {
   color: var(--testo);
 }
 
-h1, h2, h3, p, ul { margin: 0; padding: 0; }
+h1, h2, h3, p, ul, fieldset, legend { margin: 0; padding: 0; }
+fieldset { border: 0; min-width: 0; }
 h1 { font-size: 1.5rem; }
 h2 { font-size: 1.2rem; }
 h3 { font-size: 1rem; }
 
-header, .titolo, .regola { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 2.75rem; }
+header, .titolo, .riga { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 2.75rem; }
 main, .scheda { display: grid; gap: 1rem; }
 .dettagli { display: grid; gap: 1.75rem; }
 section { display: grid; gap: .75rem; }
@@ -42,11 +43,11 @@ label { display: grid; gap: .25rem; color: var(--tenue); font-size: .9rem; }
 .apri[aria-expanded=true]::before { transform: rotate(45deg); }
 .apri .nota { grid-column: 2; }
 
-.regole { list-style: none; }
-.regole li + li { border-top: 1px solid var(--bordo); }
-.regola { padding: .75rem 0; color: var(--testo); font-size: 1rem; cursor: pointer; }
-.regola > span { display: grid; gap: .15rem; }
-.regola strong { font-weight: 600; }
+.elenco { list-style: none; }
+.elenco li + li { border-top: 1px solid var(--bordo); }
+.riga { padding: .75rem 0; color: var(--testo); font-size: 1rem; cursor: pointer; }
+.riga > span { display: grid; gap: .15rem; }
+.riga strong { font-weight: 600; }
 
 /* resta visibile in fondo allo schermo mentre si scorre una scheda lunga */
 .azioni {
@@ -63,7 +64,7 @@ label { display: grid; gap: .25rem; color: var(--tenue); font-size: .9rem; }
 }
 .azioni .errore { grid-column: 1 / -1; }
 
-input:not([type=checkbox]) {
+input:not([type=checkbox], [type=radio]) {
   width: 100%;
   min-height: 2.75rem;
   padding: 0 .75rem;
@@ -97,8 +98,20 @@ button:disabled { opacity: .6; cursor: default; }
 .principale { background: var(--accento); color: var(--su-accento); font-weight: 600; }
 .testuale { background: none; color: var(--accento); padding: 0 .5rem; }
 
-.parole { display: flex; flex-wrap: wrap; gap: .5rem; list-style: none; }
-.parole button { padding: 0 .75rem; background: var(--sfondo); color: var(--testo); border: 1px solid var(--bordo); }
+
+.secondario { background: none; color: var(--accento); border: 1px solid var(--accento); font-weight: 600; }
+
+.etichetta { justify-self: start; width: fit-content; padding: 0 .5rem; border: 1px solid var(--bordo); border-radius: 1rem; color: var(--tenue); font-size: .8rem; }
+
+.nuova { display: grid; gap: .75rem; padding: .75rem; border: 1px solid var(--bordo); border-radius: .5rem; }
+.nuova > .testuale { justify-self: start; padding: 0; }
+legend { margin-bottom: .4rem; color: var(--tenue); font-size: .9rem; }
+.scelte { display: flex; flex-wrap: wrap; gap: .5rem; }
+.scelte label { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: 0 .5rem; border: 1px solid var(--bordo); border-radius: .5rem; color: var(--testo); white-space: nowrap; cursor: pointer; }
+.scelte label:has(:checked) { background: var(--accento); border-color: var(--accento); color: var(--su-accento); }
+.scelte label:has(:focus-visible) { outline: 2px solid var(--accento); outline-offset: 2px; }
+.scelte input { position: absolute; opacity: 0; pointer-events: none; }
+fieldset .nota { margin-top: .4rem; }
 
 .nota { color: var(--tenue); font-size: .9rem; }
 .esito { color: var(--accento); }

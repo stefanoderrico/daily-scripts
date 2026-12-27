@@ -16,6 +16,20 @@ SUPABASE = json.loads((Path(__file__).resolve().parent.parent / "supabase.json")
 
 
 @dataclass(frozen=True)
+class Esclusione:
+    """Scarta un annuncio che contiene tutte queste parole o frasi (testo normale, non regex)."""
+    dove: str                              # "titolo", "descrizione" oppure "ovunque"
+    parole: tuple[str, ...]
+    in_ordine: bool = False                # vicine e in quest'ordine, invece che in un punto qualsiasi
+
+    def __post_init__(self) -> None:
+        if self.dove not in ("titolo", "descrizione", "ovunque"):
+            raise ValueError(f"esclusione su un campo sconosciuto: {self.dove}")
+        if not self.parole or not all(parola.strip() for parola in self.parole):
+            raise ValueError("esclusione senza parole: scarterebbe tutti gli annunci")
+
+
+@dataclass(frozen=True)
 class Parametri:
     """I nomi dei campi sono anche quelli delle colonne della tabella."""
     prezzo_min: int
@@ -23,7 +37,7 @@ class Parametri:
     prezzo_min_vinted: int | None = None   # se diverso da prezzo_min
     recensioni_vinted: int = 0             # minimo per i venditori di Vinted; 0 = nessun limite
     stelle_vinted: float = 0
-    parole_escluse: tuple[str, ...] = ()   # parole normali, non espressioni regolari
+    esclusioni: tuple[Esclusione, ...] = ()   # aggiunte a mano; basta che ne valga una
     regole_spente: tuple[str, ...] = ()    # id delle regole di ricerche.py da non applicare
     attiva: bool = True
 
@@ -48,5 +62,9 @@ def interpreta(righe: list[dict]) -> dict[str, Parametri]:
 
     Una colonna facoltativa può mancare: succede con gli ultimi parametri salvati, se è stata aggiunta dopo.
     """
-    return {riga["ricerca"]: Parametri(**{campo.name: riga[campo.name] for campo in fields(Parametri)
-                                          if campo.name in riga}) for riga in righe}
+    parametri = {}
+    for riga in righe:
+        valori = {campo.name: riga[campo.name] for campo in fields(Parametri) if campo.name in riga}
+        valori["esclusioni"] = tuple(Esclusione(**esclusione) for esclusione in valori.get("esclusioni", ()))
+        parametri[riga["ricerca"]] = Parametri(**valori)
+    return parametri

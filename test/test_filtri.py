@@ -8,6 +8,7 @@ import pytest
 from monitor import filtri
 from monitor.__main__ import FILE_REGOLE
 from monitor.annuncio import Annuncio, normalizza
+from monitor.parametri import Esclusione
 from monitor.ricerche import IPAD, MACBOOK, PS5, RICERCHE, elenco_regole
 
 
@@ -90,12 +91,24 @@ def test_lingua_insolita(monkeypatch):
     assert motivo(PS5, "PS5 Pro", descrizione="troppo corta") is None
 
 
-@pytest.mark.parametrize("titolo, scartato", [
-    ("PS5 Pro Digital", True), ("PS5 Pro digitale", False), ("PS5 Pro 2TB (nuova!)", True), ("PS5 Pro nuova", False),
+@pytest.mark.parametrize("esclusione, titolo, descrizione, scartato", [
+    (Esclusione("titolo", ("digital",)), "PS5 Pro Digital", "", True),
+    (Esclusione("titolo", ("digital",)), "PS5 Pro digitale", "digital", False),      # solo parole intere
+    (Esclusione("titolo", ("(nuova!)",)), "PS5 Pro 2TB (nuova!)", "", True),
+    (Esclusione("descrizione", ("graffi",)), "PS5 Pro graffi", "perfetta", False),
+    (Esclusione("descrizione", ("graffi",)), "PS5 Pro", "Con graffi", True),
+    (Esclusione("descrizione", ("dell'usato",)), "PS5 Pro", "Mercato dell’usato", True),
+    (Esclusione("ovunque", ("senza", "cavi")), "PS5 Pro senza scatola", "mancano i cavi", True),
+    (Esclusione("ovunque", ("senza", "cavi")), "PS5 Pro senza scatola", "", False),
+    (Esclusione("descrizione", ("senza", "cavi"), True), "PS5 Pro", "Senza i suoi cavi", True),
+    (Esclusione("descrizione", ("cavi", "senza"), True), "PS5 Pro", "Senza i suoi cavi", False),
+    (Esclusione("descrizione", ("senza", "cavi"), True), "PS5 Pro", "Senza graffi, cavi inclusi", False),
+    (Esclusione("descrizione", ("senza", "cavi"), True), "PS5 Pro", "Senza uno due tre quattro cavi", False),
+    (Esclusione("ovunque", ("senza", "cavi"), True), "PS5 Pro senza", "cavi", False),   # testi diversi
 ])
-def test_parole_escluse_dalla_pagina(titolo, scartato):
-    ricerca = replace(PS5, parametri=replace(PS5.parametri, parole_escluse=("digital", "(nuova!)")))
-    assert bool(motivo(ricerca, titolo)) is scartato
+def test_esclusioni_dalla_pagina(esclusione, titolo, descrizione, scartato):
+    ricerca = replace(PS5, parametri=replace(PS5.parametri, esclusioni=(esclusione,)))
+    assert bool(motivo(ricerca, titolo, descrizione=descrizione)) is scartato
 
 
 @pytest.mark.parametrize("ricerca, regola, titolo, campi", [

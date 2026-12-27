@@ -13,8 +13,8 @@ create table public.parametri (
     prezzo_min_vinted integer check (prezzo_min_vinted between 0 and prezzo_max),
     recensioni_vinted integer not null default 0 check (recensioni_vinted >= 0),
     stelle_vinted     numeric(2, 1) not null default 0 check (stelle_vinted between 0 and 5),
-    -- una parola vuota scarterebbe tutti gli annunci
-    parole_escluse    text[] not null default '{}' check (array_position(parole_escluse, '') is null),
+    -- elenco di {"dove": "titolo" | "descrizione" | "ovunque", "parole": ["…"], "in_ordine": false}
+    esclusioni        jsonb not null default '[]' check (jsonb_typeof(esclusioni) = 'array'),
     regole_spente     text[] not null default '{}',   -- id delle regole di monitor/ricerche.py
     proprietario      uuid not null references auth.users,
     check (prezzo_min <= prezzo_max)
@@ -24,7 +24,7 @@ create table public.parametri (
 alter table public.parametri enable row level security;
 
 grant select on public.parametri to anon, authenticated;
-grant update (attiva, prezzo_min, prezzo_max, prezzo_min_vinted, recensioni_vinted, stelle_vinted, parole_escluse,
+grant update (attiva, prezzo_min, prezzo_max, prezzo_min_vinted, recensioni_vinted, stelle_vinted, esclusioni,
               regole_spente)
     on public.parametri to authenticated;
 
