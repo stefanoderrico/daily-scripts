@@ -15,9 +15,9 @@ create table public.parametri (
     recensioni_vinted integer not null default 0 check (recensioni_vinted >= 0),
     stelle_vinted     numeric(2, 1) not null default 0 check (stelle_vinted between 0 and 5),
     fonti             text[] not null default '{Vinted,Subito,eBay}' check (fonti <@ '{Vinted,Subito,eBay}'),
-    -- elenco di {"dove": "titolo" | "descrizione" | "ovunque", "parole": ["…"]}
+    -- elenco di {"dove": "titolo" | "descrizione" | "ovunque", "parole": ["…"], "nome": "…"}, con il nome facoltativo
     requisiti         jsonb not null default '[]' check (jsonb_typeof(requisiti) = 'array'),
-    -- elenco di {"dove": "titolo" | "descrizione" | "ovunque", "parole": ["…"], "in_ordine": false}
+    -- elenco di {"dove": "titolo" | "descrizione" | "ovunque", "parole": ["…"], "in_ordine": false, "nome": "…"}
     esclusioni        jsonb not null default '[]' check (jsonb_typeof(esclusioni) = 'array'),
     regole_spente     text[] not null default '{}',   -- id delle regole di monitor/ricerche.py
     regole_eliminate  text[] not null default '{}',   -- come sopra, ma la pagina non le mostra più nell'elenco

@@ -6,7 +6,7 @@ Supabase e il monitor li rilegge a ogni giro.
 """
 
 import json
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, field, fields
 from pathlib import Path
 
 from curl_cffi import requests
@@ -22,6 +22,7 @@ class Condizione:
     """Parole o frasi da cercare in un annuncio: testo normale, non espressioni regolari."""
     dove: str                              # "titolo", "descrizione" oppure "ovunque"
     parole: tuple[str, ...]
+    nome: str = field(default="", kw_only=True)   # facoltativo, serve solo a riconoscerla nella pagina
 
     def __post_init__(self) -> None:
         if self.dove not in ("titolo", "descrizione", "ovunque"):
