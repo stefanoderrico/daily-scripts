@@ -49,6 +49,11 @@ def esclude(*schemi: str) -> Filtro:
     return filtro
 
 
+def esclude_parole(parole: Iterable[str]) -> Filtro:
+    """Come esclude, ma con parole o frasi normali, cercate intere: "pro" non trova "protezione"."""
+    return esclude(*(rf"(?<!\w){re.escape(parola)}(?!\w)" for parola in parole))
+
+
 def accessorio_per(prodotto: str, accessori: list[str]) -> Filtro:
     """Scarta gli accessori venduti da soli, cioè nominati prima del prodotto.
 

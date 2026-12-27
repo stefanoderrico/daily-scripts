@@ -1,0 +1,48 @@
+"""I parametri di ogni ricerca che si possono cambiare dalla pagina web (cartella pagina/).
+
+In parole semplici: qui c'è la "manopola" con i suoi valori; che cosa cercare e i filtri più
+delicati restano in ricerche.py. La pagina scrive i valori in una tabella su Supabase e il
+monitor li rilegge a ogni giro.
+"""
+
+import json
+from dataclasses import dataclass, fields
+from pathlib import Path
+
+from curl_cffi import requests
+
+# Indirizzo e chiave pubblica: non sono segreti. A decidere chi può scrivere è supabase.sql.
+SUPABASE = json.loads((Path(__file__).resolve().parent.parent / "supabase.json").read_text())
+
+
+@dataclass(frozen=True)
+class Parametri:
+    """I nomi dei campi sono anche quelli delle colonne della tabella."""
+    prezzo_min: int
+    prezzo_max: int
+    prezzo_min_vinted: int | None = None   # se diverso da prezzo_min
+    recensioni_vinted: int = 0             # minimo per i venditori di Vinted; 0 = nessun limite
+    stelle_vinted: float = 0
+    parole_escluse: tuple[str, ...] = ()   # parole normali, non espressioni regolari
+    attiva: bool = True
+
+
+def configurati() -> bool:
+    return bool(SUPABASE["url"])
+
+
+def scarica() -> list[dict]:
+    """Le righe della tabella, una per ricerca. Solleva un'eccezione se non riesce."""
+    risposta = requests.get(f"{SUPABASE['url']}/rest/v1/parametri", params={"select": "*"}, timeout=10,
+                            headers={"apikey": SUPABASE["chiave_pubblica"]})
+    risposta.raise_for_status()
+    righe = risposta.json()
+    if not righe:   # la tabella non è mai vuota: se lo sembra, mancano i permessi di lettura
+        raise RuntimeError("nessun parametro ricevuto")
+    return righe
+
+
+def interpreta(righe: list[dict]) -> dict[str, Parametri]:
+    """Trasforma le righe della tabella in un dizionario nome della ricerca -> parametri."""
+    return {riga["ricerca"]: Parametri(**{campo.name: riga[campo.name] for campo in fields(Parametri)})
+            for riga in righe}

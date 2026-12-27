@@ -1,6 +1,7 @@
-"""Che cosa cerchiamo: è il file da modificare per cambiare prezzi, parole e filtri.
+"""Che cosa cerchiamo: è il file da modificare per cambiare testi e filtri.
 
-Ogni Ricerca ha i testi da cercare, i limiti di prezzo e due elenchi di filtri (vedi filtri.py):
+Ogni Ricerca ha i testi da cercare, i parametri regolabili dalla pagina web (qui ci sono i valori
+di partenza, vedi parametri.py) e due elenchi di filtri (vedi filtri.py):
 filtri_titolo, applicati a tutti i risultati, e filtri_descrizione, applicati solo agli annunci
 che hanno superato i primi, perché richiedono di scaricare la pagina dell'annuncio.
 """
@@ -9,8 +10,9 @@ from dataclasses import dataclass
 
 from .annuncio import Annuncio
 from .filtri import (RAM_OLTRE_32, Filtro, accessorio_per, anti_truffa, chip_ammesso, cita,
-                     descrizione_esclude, descrizione_non_gonfiata, esclude, primo_motivo, richiede, solo_su,
-                     sopra_prezzo_cita, venditore_affidabile)
+                     descrizione_esclude, descrizione_non_gonfiata, esclude, esclude_parole, primo_motivo, richiede,
+                     solo_su, sopra_prezzo_cita, venditore_affidabile)
+from .parametri import Parametri
 from .schemi_truffa import (ANTI_TRUFFA_BASE, ANTI_TRUFFA_COMPLETO, ANTI_TRUFFA_PS5_VINTED, CONCORSI,
                             LINGUE_OK, TITOLO_VENDE_LA_FOTO, VENDE_LA_FOTO)
 
@@ -20,30 +22,31 @@ class Ricerca:
     nome: str                            # compare negli avvisi e nella memoria: non cambiarlo
     chat: str                            # variabile d'ambiente con il gruppo Telegram
     testi: tuple[str, ...]               # si cercano uno alla volta, con gli stessi filtri
-    prezzo_min: int
-    prezzo_max: int
+    parametri: Parametri                 # quelli che si cambiano dalla pagina web
     filtri_titolo: tuple[Filtro, ...]
     filtri_descrizione: tuple[Filtro, ...]
     categoria_subito: str                # ultima parte dell'indirizzo della categoria
     categoria_vinted: int | None = None
     testi_vinted: tuple[str, ...] = ()   # se diversi da testi
-    prezzo_min_vinted: int | None = None # se diverso da prezzo_min
 
     def testi_per(self, fonte: str) -> tuple[str, ...]:
         return self.testi_vinted if fonte == "Vinted" and self.testi_vinted else self.testi
 
     def minimo_su(self, fonte: str) -> int:
-        return self.prezzo_min_vinted if fonte == "Vinted" and self.prezzo_min_vinted else self.prezzo_min
+        minimo_vinted = self.parametri.prezzo_min_vinted
+        return minimo_vinted if fonte == "Vinted" and minimo_vinted is not None else self.parametri.prezzo_min
 
     def motivo_titolo(self, annuncio: Annuncio) -> str | None:
         """Perché titolo o prezzo non vanno bene, oppure None."""
-        if not self.minimo_su(annuncio.fonte) <= annuncio.prezzo <= self.prezzo_max:
+        if not self.minimo_su(annuncio.fonte) <= annuncio.prezzo <= self.parametri.prezzo_max:
             return "prezzo fuori dai limiti"
-        return primo_motivo(self.filtri_titolo, annuncio)
+        return primo_motivo((*self.filtri_titolo, esclude_parole(self.parametri.parole_escluse)), annuncio)
 
     def motivo_descrizione(self, annuncio: Annuncio) -> str | None:
         """Perché descrizione o venditore non vanno bene, oppure None."""
-        return primo_motivo(self.filtri_descrizione, annuncio)
+        venditore = venditore_affidabile(self.parametri.recensioni_vinted, self.parametri.stelle_vinted)
+        # il venditore viene prima perché è un controllo immediato, mentre altri filtri traducono il testo
+        return primo_motivo((solo_su("Vinted", venditore), *self.filtri_descrizione), annuncio)
 
 
 # ── Pezzi usati da più ricerche ──
@@ -53,8 +56,6 @@ CERCA_INVECE_DI_VENDERE = [r"\bcerco\b", r"\bcompro\b"]
 # I venditori scrivono le misure in molti modi: 14", 14 pollici, 14 pouces, "schermo: 14"…
 POLLICI = r"\s*(\"|”|″|′′|''|pollici|pollic|inch|po\b|pouces?|zoll|pulgadas?|polegadas?)"
 MISURA = r"(pollici|inch(es)?|pouces?|zoll|pulgadas?|polegadas?|schermo|display)\s*[:=\-]?\s*"
-
-VENDITORE_VINTED = solo_su("Vinted", venditore_affidabile(recensioni=6, stelle=4.5))
 
 
 # ── MacBook Pro 16" ──
@@ -72,8 +73,7 @@ MACBOOK = Ricerca(
     testi=("macbook pro 16",),
     testi_vinted=('macbook pro 16"',),
     categoria_subito="informatica",
-    prezzo_min=250,
-    prezzo_max=1750,
+    parametri=Parametri(prezzo_min=250, prezzo_max=1750),
     filtri_titolo=(
         richiede(r"mac\s*bo+c?k"),               # anche "mac book" e "macboock"
         esclude(
@@ -106,8 +106,7 @@ IPAD = Ricerca(
     chat="TELEGRAM_CHAT_ID_ALTRO",
     testi=("ipad pro",),
     categoria_subito="informatica",
-    prezzo_min=150,
-    prezzo_max=500,
+    parametri=Parametri(prezzo_min=150, prezzo_max=500, recensioni_vinted=6, stelle_vinted=4.5),
     filtri_titolo=(
         richiede(r"i\s*pad", r"\bpro\b"),
         esclude(*CERCA_INVECE_DI_VENDERE, r"\bair\b", r"\bmini\b", *IPAD_ALTRE_MISURE),
@@ -120,7 +119,6 @@ IPAD = Ricerca(
         # l'anno vale solo nel titolo: nelle descrizioni spesso è quello di acquisto
         cita(nel_titolo=[r"\bm\s*[45]\b", r"\b202[45]\b"], nella_descrizione=[r"\bm\s*[45]\b"]),
         descrizione_esclude(IPAD_ALTRE_MISURE, salvo=[r"\b11" + POLLICI, MISURA + r"11\b"]),
-        VENDITORE_VINTED,
     ),
 )
 
@@ -161,9 +159,13 @@ PS5 = Ricerca(
     testi=("ps5 pro", "playstation 5 pro"),   # l'uno non trova i titoli scritti come l'altro
     categoria_subito="videogiochi",
     categoria_vinted=3025,                    # "Console": esclude accessori e foto della console
-    prezzo_min=100,
-    prezzo_min_vinted=275,                    # sotto, su Vinted, sono quasi tutte truffe
-    prezzo_max=500,
+    parametri=Parametri(
+        prezzo_min=100,
+        prezzo_min_vinted=275,                # sotto, su Vinted, sono quasi tutte truffe
+        prezzo_max=500,
+        recensioni_vinted=6,
+        stelle_vinted=4.5,
+    ),
     filtri_titolo=(
         richiede(PS5_NOME, r"(\bpro\b|ps\s*5\s*pro\b)"),   # anche "PS5Pro"
         esclude(
@@ -177,7 +179,6 @@ PS5 = Ricerca(
         solo_su("Vinted", esclude(*TITOLO_VENDE_LA_FOTO)),
     ),
     filtri_descrizione=(
-        VENDITORE_VINTED,
         solo_su("Vinted", descrizione_non_gonfiata(max_hashtag=15, max_caratteri=2000)),
         solo_su("Vinted", _anti_truffa_ps5(ANTI_TRUFFA_COMPLETO + CONCORSI + ANTI_TRUFFA_PS5_VINTED)),
         solo_su("eBay", _anti_truffa_ps5(ANTI_TRUFFA_COMPLETO)),

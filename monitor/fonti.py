@@ -64,7 +64,7 @@ class Vinted(Fonte):
 
     def cerca(self, ricerca: Ricerca, testo: str) -> list[Annuncio]:
         parametri = {"search_text": testo, "order": "newest_first",
-                     "price_from": ricerca.minimo_su(self.nome), "price_to": ricerca.prezzo_max}
+                     "price_from": ricerca.minimo_su(self.nome), "price_to": ricerca.parametri.prezzo_max}
         if ricerca.categoria_vinted:
             parametri["catalog[]"] = ricerca.categoria_vinted
 
@@ -125,7 +125,7 @@ class Subito(Fonte):
     DATI = re.compile(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', re.S)
 
     def cerca(self, ricerca: Ricerca, testo: str) -> list[Annuncio]:
-        parametri = {"q": testo, "ps": ricerca.minimo_su(self.nome), "pe": ricerca.prezzo_max,
+        parametri = {"q": testo, "ps": ricerca.minimo_su(self.nome), "pe": ricerca.parametri.prezzo_max,
                      "order": "datedesc"}
         risposta = self.sessione.get(f"{self.SITO}/{ricerca.categoria_subito}/", params=parametri,
                                      timeout=TIMEOUT)
@@ -174,7 +174,7 @@ class Ebay(Fonte):
         return bool(os.getenv("EBAY_CLIENT_ID") and os.getenv("EBAY_CLIENT_SECRET"))
 
     def cerca(self, ricerca: Ricerca, testo: str) -> list[Annuncio]:
-        filtro = (f"price:[{ricerca.minimo_su(self.nome)}..{ricerca.prezzo_max}],priceCurrency:EUR,"
+        filtro = (f"price:[{ricerca.minimo_su(self.nome)}..{ricerca.parametri.prezzo_max}],priceCurrency:EUR,"
                   f"buyingOptions:{{FIXED_PRICE}},conditionIds:{{{self.CONDIZIONI}}},deliveryCountry:IT")
         dati = self._chiedi("item_summary/search",
                             {"q": testo, "sort": "newlyListed", "limit": 100, "filter": filtro})
