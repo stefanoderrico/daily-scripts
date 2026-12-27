@@ -60,9 +60,14 @@ class Stato:
     def segna_avviata(self, segnaposto: str) -> None:
         self._visti[segnaposto] = None
 
-    def dimentica_avvii(self, tranne: set[str]) -> None:
-        """Elimina tutti i segnaposto tranne questi."""
-        self._visti = {x: None for x in self._visti if not str(x).startswith("#") or x in tranne}
+    def dimentica(self, tranne_segnaposti: set[str], tranne_ricerche: set[str]) -> None:
+        """Elimina gli altri segnaposto e gli annunci delle altre ricerche con una memoria separata."""
+        def serve(chiave: int | str) -> bool:
+            if str(chiave).startswith("#"):
+                return chiave in tranne_segnaposti
+            ricerca, separatore, _ = str(chiave).rpartition(":")   # "nome:id", vedi Ricerca.chiave
+            return not separatore or ricerca in tranne_ricerche
+        self._visti = {chiave: None for chiave in self._visti if serve(chiave)}
 
     def salva(self, adesso: datetime) -> None:
         segnaposti = [x for x in self._visti if str(x).startswith("#")]
