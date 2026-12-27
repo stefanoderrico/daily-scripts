@@ -41,8 +41,8 @@ cerca → già visto? → filtri su titolo e prezzo → scarica la descrizione �
 - **Vedere, spegnere o eliminare un filtro:** dalla pagina web, che elenca le regole di ogni ricerca. Quelle
   eliminate restano nel codice e si possono ripristinare.
 - **Chiedere o escludere parole:** dalla pagina web, nel titolo, nella descrizione o in entrambi. Un filtro è fatto
-  di blocchi, tutti da trovare (AND). Ogni blocco è una parola, con eventuali alternative separate da virgole (OR),
-  oppure una sequenza di parole vicine: `[senza → cavi / caricatore] e [ritiro / a mano]`. I filtri da escludere
+  di blocchi, tutti da trovare (AND). Ogni blocco è una parola, con eventuali alternative (OR), oppure una
+  sequenza di parole vicine: `[senza → cavi / caricatore] e [ritiro / a mano]`. I filtri da escludere
   sono in OR tra loro, quelli obbligatori in AND.
 - **Cambiare o aggiungere un filtro:** si modifica una `Regola` in `ricerche.py`, poi `python -m monitor --regole`
   aggiorna l'elenco mostrato dalla pagina.
