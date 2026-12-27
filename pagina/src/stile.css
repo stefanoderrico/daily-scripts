@@ -110,6 +110,8 @@ button:disabled { opacity: .6; cursor: default; }
 
 summary { min-height: 2.75rem; align-content: center; color: var(--tenue); cursor: pointer; }
 
+.portale { border-color: var(--accento); color: var(--accento); }
+
 .nuova { display: grid; gap: .75rem; padding: .75rem; border: 1px solid var(--bordo); border-radius: .5rem; }
 .nuova > .testuale { justify-self: start; padding: 0; }
 legend { margin-bottom: .4rem; color: var(--tenue); font-size: .9rem; }

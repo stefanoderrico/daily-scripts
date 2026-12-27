@@ -169,12 +169,17 @@ campi_letti = set()
                          ids=lambda regola: regola.nome)
 def test_la_pagina_dice_quali_campi_legge_la_regola(regola):
     campi_letti.clear()
-    for fonte in ("Vinted", "Subito", "eBay"):
+    for fonte in regola.fonti:
         annuncio = AnnuncioSpiato(1, fonte, "x", 10_000, "", modello="x", descrizione="x")
         for filtro in (*regola.titolo, *regola.descrizione):
             filtro(annuncio)
     nomi = {"titolo": "Titolo", "modello": "Modello (Vinted)", "descrizione": "Descrizione"}
     assert {nomi[campo] for campo in campi_letti} == set(regola.dove)
+
+
+def test_regola_solo_su_vinted():
+    assert motivo(PS5, "Foto PS5 Pro", fonte="Vinted")
+    assert motivo(PS5, "Foto PS5 Pro", fonte="Subito") is None
 
 
 def test_elenco_delle_regole_per_la_pagina():
