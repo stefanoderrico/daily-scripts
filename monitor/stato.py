@@ -1,4 +1,4 @@
-"""La memoria tra un'esecuzione e l'altra: annunci già visti e loro ultimo prezzo."""
+"""La memoria tra un'esecuzione e l'altra: annunci già visti, loro ultimo prezzo e parametri."""
 
 import json
 from pathlib import Path
@@ -10,21 +10,24 @@ MAX_ANNUNCI = 10_000
 
 
 class Stato:
-    """Legge e scrive due file JSON. È l'unica classe che sa come sono conservati i dati.
+    """Legge e scrive tre file JSON. È l'unica classe che sa come sono conservati i dati.
 
     Su GitHub la cartella è una copia del ramo "dati", che il workflow scarica e ripubblica.
 
     vinted_seen.json    lista con gli id degli annunci visti, dal più vecchio al più recente,
                         e i segnaposto "#init:…" delle ricerche già avviate almeno una volta
     vinted_prezzi.json  id (come stringa) -> ultimo prezzo visto
+    parametri.json      ultimi parametri ricevuti dalla pagina web, di riserva se Supabase non risponde
     """
 
     def __init__(self, cartella: Path = CARTELLA_DATI) -> None:
         self._file_visti = cartella / "vinted_seen.json"
         self._file_prezzi = cartella / "vinted_prezzi.json"
+        self._file_parametri = cartella / "parametri.json"
         # Un dizionario senza valori fa da insieme ordinato: ricerca immediata e ordine di arrivo.
         self._visti = dict.fromkeys(self._leggi(self._file_visti, []))
         self._prezzi = self._leggi(self._file_prezzi, {})
+        self.parametri = self._leggi(self._file_parametri, [])
         self._online = set()   # annunci incontrati in questa esecuzione
 
     @staticmethod
@@ -50,6 +53,10 @@ class Stato:
     def segna_avviata(self, segnaposto: str) -> None:
         self._visti[segnaposto] = None
 
+    def dimentica_avvio(self, inizio: str) -> None:
+        """Elimina i segnaposto che cominciano così."""
+        self._visti = {x: None for x in self._visti if not str(x).startswith(inizio)}
+
     def salva(self) -> None:
         segnaposti = [x for x in self._visti if str(x).startswith("#")]
         annunci = [x for x in self._visti if not str(x).startswith("#")]
@@ -61,3 +68,4 @@ class Stato:
         self._file_visti.parent.mkdir(exist_ok=True)
         self._file_visti.write_text(json.dumps(segnaposti + annunci))
         self._file_prezzi.write_text(json.dumps(prezzi, separators=(",", ":")))
+        self._file_parametri.write_text(json.dumps(self.parametri, ensure_ascii=False, indent=1))

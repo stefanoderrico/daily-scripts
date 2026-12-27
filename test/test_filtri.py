@@ -1,5 +1,7 @@
 """Casi reali e verosimili: che cosa deve passare e che cosa no."""
 
+from dataclasses import replace
+
 import pytest
 
 from monitor import filtri
@@ -84,3 +86,11 @@ def test_lingua_insolita(monkeypatch):
     monkeypatch.setattr(filtri, "traduci", lambda testo: ("", "so"))
     assert "lingua insolita" in motivo(PS5, "PS5 Pro", descrizione="uno due tre quattro cinque")
     assert motivo(PS5, "PS5 Pro", descrizione="troppo corta") is None
+
+
+@pytest.mark.parametrize("titolo, scartato", [
+    ("PS5 Pro Digital", True), ("PS5 Pro digitale", False), ("PS5 Pro 2TB (nuova!)", True), ("PS5 Pro nuova", False),
+])
+def test_parole_escluse_dalla_pagina(titolo, scartato):
+    ricerca = replace(PS5, parametri=replace(PS5.parametri, parole_escluse=("digital", "(nuova!)")))
+    assert bool(motivo(ricerca, titolo)) is scartato

@@ -5,7 +5,7 @@ from dataclasses import replace
 
 import pytest
 
-from monitor import controllo, notifiche, stato
+from monitor import controllo, notifiche, parametri, stato
 from monitor.annuncio import Annuncio
 from monitor.controllo import Controllo
 from monitor.fonti import Fonte
@@ -60,6 +60,7 @@ def giro(sito, avvisi, tmp_path, monkeypatch):
     """Esegue un controllo completo, rileggendo la memoria da disco come su GitHub."""
     monkeypatch.setattr(controllo, "RICERCHE", (MACBOOK,))
     monkeypatch.setattr(controllo, "pausa", lambda *_: None)
+    monkeypatch.setattr(parametri, "configurati", lambda: False)
 
     def esegui(*annunci):
         sito.annunci = list(annunci)
@@ -108,6 +109,55 @@ def test_errore_se_vinted_non_risponde(giro, sito, monkeypatch):
     monkeypatch.setattr(sito, "cerca", cerca)
     with pytest.raises(RuntimeError, match="Vinted non risponde"):
         giro()
+
+
+@pytest.fixture
+def pagina(monkeypatch):
+    """La riga dei MacBook su Supabase. Mettere pagina["guasto"] = True per simulare un errore."""
+    riga = {"ricerca": MACBOOK.nome, "posizione": 1, "proprietario": "x", "guasto": False,
+            "attiva": True, "prezzo_min": 250, "prezzo_max": 1750, "prezzo_min_vinted": None,
+            "recensioni_vinted": 0, "stelle_vinted": 0, "parole_escluse": []}
+
+    def scarica():
+        if riga["guasto"]:
+            raise ConnectionError("503")
+        return [dict(riga)]
+
+    monkeypatch.setattr(parametri, "scarica", scarica)
+    monkeypatch.setattr(parametri, "configurati", lambda: True)
+    return riga
+
+
+def test_usa_i_parametri_della_pagina(giro, avvisi, pagina):
+    pagina["prezzo_max"] = 900
+    giro(macbook(2, 1000), macbook(3, 800))
+    assert avvisi == [(3, None)]
+
+
+def test_se_supabase_non_risponde_usa_gli_ultimi_parametri(giro, avvisi, pagina):
+    pagina["prezzo_max"] = 900
+    giro()
+    pagina["guasto"] = True
+    giro(macbook(2, 1000), macbook(3, 800))
+    assert avvisi == [(3, None)]
+
+
+def test_parametri_non_validi_non_vengono_memorizzati(giro, avvisi, pagina):
+    del pagina["prezzo_max"]
+    giro(macbook(2))
+    pagina["guasto"] = True
+    giro(macbook(3))
+    assert avvisi == [(2, None), (3, None)]
+
+
+def test_ricerca_spenta_e_riaccesa(giro, avvisi, pagina):
+    pagina["attiva"] = False
+    giro(macbook(2))
+    pagina["attiva"] = True
+    giro(macbook(2), macbook(3))   # riparte come nuova: gli annunci già online non si segnalano
+    assert avvisi == []
+    giro(macbook(4))
+    assert avvisi == [(4, None)]
 
 
 def test_la_memoria_non_dimentica_gli_annunci_online(tmp_path, monkeypatch):

@@ -5,8 +5,9 @@ import os
 import random
 import time
 from collections import Counter
+from dataclasses import replace
 
-from . import notifiche
+from . import notifiche, parametri
 from .annuncio import Annuncio
 from .fonti import Fonte, Vinted
 from .ricerche import RICERCHE, Ricerca
@@ -34,7 +35,8 @@ class Controllo:
         riepilogo = []
         errori = Counter()
         self.avvisi_falliti = 0
-        for ricerca in RICERCHE:
+        ricerche = ricerche_attive(self.stato)
+        for ricerca in ricerche:
             for fonte in self.fonti:
                 try:
                     letti, segnalati = self._controlla(ricerca, fonte)
@@ -52,7 +54,7 @@ class Controllo:
             invia_riepilogo(riepilogo)
 
         # Un'eccezione qui fa risultare fallita l'esecuzione su GitHub, che manda una mail.
-        if errori[Vinted.nome] == len(RICERCHE):
+        if ricerche and errori[Vinted.nome] == len(ricerche):
             raise RuntimeError("Vinted non risponde per nessuna ricerca")
         if self.avvisi_falliti:
             raise RuntimeError(f"{self.avvisi_falliti} avvisi non inviati: riprovo al prossimo giro")
@@ -120,6 +122,28 @@ class Controllo:
         return True
 
 
+def ricerche_attive(stato: Stato) -> list[Ricerca]:
+    """Le ricerche da fare, con i parametri scelti dalla pagina web.
+
+    Se Supabase non risponde si usano gli ultimi parametri ricevuti; se non ce ne sono, quelli
+    scritti in ricerche.py.
+    """
+    if parametri.configurati():
+        try:
+            righe = parametri.scarica()
+            parametri.interpreta(righe)   # se non sono validi non vanno memorizzati
+            stato.parametri = righe
+        except Exception as errore:
+            log.warning("Parametri non letti da Supabase, uso gli ultimi salvati: %s", errore)
+    scelti = parametri.interpreta(stato.parametri)
+    ricerche = [replace(ricerca, parametri=scelti.get(ricerca.nome, ricerca.parametri)) for ricerca in RICERCHE]
+    for ricerca in ricerche:
+        if not ricerca.parametri.attiva:
+            # Quando verrà riaccesa ripartirà come nuova, senza avvisi per gli annunci già online.
+            stato.dimentica_avvio(f"#init:{ricerca.nome}:")
+    return [ricerca for ricerca in ricerche if ricerca.parametri.attiva]
+
+
 def ribassato(prezzo: float, precedente: float | None) -> bool:
     return precedente is not None and 0 < prezzo < precedente - RIBASSO_MINIMO
 
@@ -144,7 +168,7 @@ def invia_riepilogo(righe: list[str]) -> None:
 
 def stampa_prova(fonti: list[Fonte]) -> None:
     """Mostra l'esito dei filtri sul titolo per ogni annuncio online, senza avvisi né memoria."""
-    for ricerca in RICERCHE:
+    for ricerca in ricerche_attive(Stato()):
         for fonte in fonti:
             for testo in ricerca.testi_per(fonte.nome):
                 for annuncio in fonte.cerca(ricerca, testo):
