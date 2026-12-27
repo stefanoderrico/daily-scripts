@@ -43,7 +43,7 @@ cerca → già visto? → filtri su titolo e prezzo → scarica la descrizione �
 - **Chiedere o escludere parole:** dalla pagina web, nel titolo, nella descrizione o in entrambi. Un filtro è fatto
   di blocchi, tutti da trovare (AND). Ogni blocco è una parola, con eventuali alternative (OR), oppure una
   sequenza di parole vicine: `[senza → cavi / caricatore] e [ritiro / a mano]`. I filtri da escludere
-  sono in OR tra loro, quelli obbligatori in AND.
+  sono in OR tra loro, quelli obbligatori in AND. "Modifica" riapre un filtro già aggiunto.
 - **Cambiare o aggiungere un filtro:** si modifica una `Regola` in `ricerche.py`, poi `python -m monitor --regole`
   aggiorna l'elenco mostrato dalla pagina.
 - **Aggiungere una ricerca con filtri su misura:** si crea un'altra `Ricerca` e la si aggiunge a `RICERCHE`. Al
