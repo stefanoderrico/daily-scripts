@@ -1,12 +1,14 @@
 """Casi reali e verosimili: che cosa deve passare e che cosa no."""
 
+import json
 from dataclasses import replace
 
 import pytest
 
 from monitor import filtri
+from monitor.__main__ import FILE_REGOLE
 from monitor.annuncio import Annuncio, normalizza
-from monitor.ricerche import IPAD, MACBOOK, PS5
+from monitor.ricerche import IPAD, MACBOOK, PS5, RICERCHE, elenco_regole
 
 
 @pytest.fixture(autouse=True)
@@ -94,3 +96,22 @@ def test_lingua_insolita(monkeypatch):
 def test_parole_escluse_dalla_pagina(titolo, scartato):
     ricerca = replace(PS5, parametri=replace(PS5.parametri, parole_escluse=("digital", "(nuova!)")))
     assert bool(motivo(ricerca, titolo)) is scartato
+
+
+@pytest.mark.parametrize("ricerca, regola, titolo, campi", [
+    (MACBOOK, "misure", "MacBook Pro 14 M3", {"descrizione": 'schermo da 14"'}),
+    (IPAD, "chip", "iPad Pro 11", {}),
+    (PS5, "accessori", "Controller arcade stick per PS5 Pro", {}),
+    (PS5, "truffe", "PS5 Pro", {"descrizione": "solo bonifico"}),
+])
+def test_regola_spenta(ricerca, regola, titolo, campi):
+    assert motivo(ricerca, titolo, **campi)
+    spenta = replace(ricerca, parametri=replace(ricerca.parametri, regole_spente=(regola,)))
+    assert motivo(spenta, titolo, **campi) is None
+
+
+def test_elenco_delle_regole_per_la_pagina():
+    for ricerca in RICERCHE:
+        assert len({regola.id for regola in ricerca.regole}) == len(ricerca.regole)
+    assert json.loads(FILE_REGOLE.read_text(encoding="utf-8")) == elenco_regole(), \
+        "elenco non aggiornato: esegui python -m monitor --regole"

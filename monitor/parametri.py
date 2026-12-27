@@ -1,7 +1,7 @@
 """I parametri di ogni ricerca che si possono cambiare dalla pagina web (cartella pagina/).
 
-In parole semplici: qui c'è la "manopola" con i suoi valori; che cosa cercare e i filtri più
-delicati restano in ricerche.py. La pagina scrive i valori in una tabella su Supabase e il
+In parole semplici: qui c'è la "manopola" con i suoi valori; che cosa cercare e le regole restano
+in ricerche.py, e da qui si possono solo spegnere. La pagina scrive i valori in una tabella su Supabase e il
 monitor li rilegge a ogni giro.
 """
 
@@ -24,6 +24,7 @@ class Parametri:
     recensioni_vinted: int = 0             # minimo per i venditori di Vinted; 0 = nessun limite
     stelle_vinted: float = 0
     parole_escluse: tuple[str, ...] = ()   # parole normali, non espressioni regolari
+    regole_spente: tuple[str, ...] = ()    # id delle regole di ricerche.py da non applicare
     attiva: bool = True
 
 
@@ -43,6 +44,9 @@ def scarica() -> list[dict]:
 
 
 def interpreta(righe: list[dict]) -> dict[str, Parametri]:
-    """Trasforma le righe della tabella in un dizionario nome della ricerca -> parametri."""
-    return {riga["ricerca"]: Parametri(**{campo.name: riga[campo.name] for campo in fields(Parametri)})
-            for riga in righe}
+    """Trasforma le righe della tabella in un dizionario nome della ricerca -> parametri.
+
+    Una colonna facoltativa può mancare: succede con gli ultimi parametri salvati, se è stata aggiunta dopo.
+    """
+    return {riga["ricerca"]: Parametri(**{campo.name: riga[campo.name] for campo in fields(Parametri)
+                                          if campo.name in riga}) for riga in righe}

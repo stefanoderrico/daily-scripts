@@ -23,5 +23,5 @@ function aggiungi() {
   <input v-model="nuova" type="text" enterkeyhint="done" autocapitalize="none" maxlength="60"
          aria-label="Parola da escludere" placeholder="Scrivi una parola e premi Invio"
          @keydown.enter.prevent="aggiungi" @change="aggiungi">
-  <p class="nota">Scarta gli annunci che le hanno nel titolo, oltre ai filtri già presenti nel codice.</p>
+  <p class="nota">Scarta gli annunci che le hanno nel titolo.</p>
 </template>

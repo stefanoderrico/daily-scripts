@@ -33,7 +33,9 @@ cerca → già visto? → filtri su titolo e prezzo → scarica la descrizione �
 
 - **Cambiare un prezzo, una parola o spegnere una ricerca:** dalla pagina web. I valori in `ricerche.py` sono
   solo quelli di partenza.
-- **Cambiare un filtro:** si modifica la ricerca in `ricerche.py`.
+- **Vedere o spegnere un filtro:** dalla pagina web, che elenca le regole di ogni ricerca.
+- **Cambiare o aggiungere un filtro:** si modifica una `Regola` in `ricerche.py`, poi `python -m monitor --regole`
+  aggiorna l'elenco mostrato dalla pagina.
 - **Aggiungere una ricerca:** si crea un'altra `Ricerca` e la si aggiunge a `RICERCHE`. Al primo giro
   gli annunci già online vengono memorizzati senza avvisi. Per vederla nella pagina si aggiunge una riga alla
   tabella `parametri`, con lo stesso nome.

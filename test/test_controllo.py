@@ -116,7 +116,7 @@ def pagina(monkeypatch):
     """La riga dei MacBook su Supabase. Mettere pagina["guasto"] = True per simulare un errore."""
     riga = {"ricerca": MACBOOK.nome, "posizione": 1, "proprietario": "x", "guasto": False,
             "attiva": True, "prezzo_min": 250, "prezzo_max": 1750, "prezzo_min_vinted": None,
-            "recensioni_vinted": 0, "stelle_vinted": 0, "parole_escluse": []}
+            "recensioni_vinted": 0, "stelle_vinted": 0, "parole_escluse": [], "regole_spente": []}
 
     def scarica():
         if riga["guasto"]:

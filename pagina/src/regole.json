@@ -1,0 +1,118 @@
+{
+  "MacBook Pro 16": [
+    {
+      "id": "modello",
+      "nome": "Solo MacBook",
+      "spiegazione": "Il titolo o il modello deve contenere “MacBook”."
+    },
+    {
+      "id": "cerco",
+      "nome": "Niente annunci di chi cerca",
+      "spiegazione": "Scarta i titoli con “cerco” o “compro”."
+    },
+    {
+      "id": "misure",
+      "nome": "Niente 13, 14 e 15 pollici",
+      "spiegazione": "Scarta gli schermi diversi dal 16 pollici, riconosciuti da misura o codice del modello."
+    },
+    {
+      "id": "intel",
+      "nome": "Niente Intel",
+      "spiegazione": "Scarta i modelli dal 2015 al 2020, i processori Intel e la Touch Bar."
+    },
+    {
+      "id": "air_neo",
+      "nome": "Niente MacBook Air e Neo",
+      "spiegazione": "Scarta Air, Neo e i portatili con chip della serie A."
+    },
+    {
+      "id": "prezzo_alto",
+      "nome": "Sopra 1600 € solo i più potenti",
+      "spiegazione": "Oltre 1600 € servono un chip Max o più di 32 GB di RAM."
+    },
+    {
+      "id": "chip",
+      "nome": "Solo chip recenti",
+      "spiegazione": "Accetta M3, M4 e M5, e M2 con più di 32 GB di RAM. Scarta M1 e chip non indicato."
+    }
+  ],
+  "iPad Pro 11 M4/M5": [
+    {
+      "id": "modello",
+      "nome": "Solo iPad Pro",
+      "spiegazione": "Il titolo o il modello deve contenere “iPad” e “Pro”."
+    },
+    {
+      "id": "cerco",
+      "nome": "Niente annunci di chi cerca",
+      "spiegazione": "Scarta i titoli con “cerco” o “compro”."
+    },
+    {
+      "id": "air_mini",
+      "nome": "Niente iPad Air e mini",
+      "spiegazione": "Scarta i titoli con “Air” o “mini”."
+    },
+    {
+      "id": "misure",
+      "nome": "Niente 12,9 e 13 pollici",
+      "spiegazione": "Scarta gli schermi più grandi dell’11 pollici."
+    },
+    {
+      "id": "accessori",
+      "nome": "Niente accessori da soli",
+      "spiegazione": "Scarta custodie, tastiere, penne e simili. “iPad con custodia” passa."
+    },
+    {
+      "id": "chip",
+      "nome": "Solo M4 e M5",
+      "spiegazione": "Titolo o descrizione deve citare M4 o M5. Nel titolo basta l’anno, 2024 o 2025."
+    }
+  ],
+  "PS5 Pro": [
+    {
+      "id": "modello",
+      "nome": "Solo PS5 Pro",
+      "spiegazione": "Il titolo o il modello deve contenere “PS5” o “PlayStation 5” e “Pro”."
+    },
+    {
+      "id": "cerco",
+      "nome": "Niente annunci di chi cerca",
+      "spiegazione": "Scarta i titoli con “cerco” o “compro”."
+    },
+    {
+      "id": "altri_modelli",
+      "nome": "Niente PS4, Slim, Portal e VR",
+      "spiegazione": "Scarta i titoli che nominano altri prodotti PlayStation."
+    },
+    {
+      "id": "scatola",
+      "nome": "Niente scatole vuote",
+      "spiegazione": "Scarta “solo scatola”, “scatola vuota” e simili."
+    },
+    {
+      "id": "guaste",
+      "nome": "Niente console guaste",
+      "spiegazione": "Scarta “per pezzi”, “non funzionante”, “guasta”, “rotta” e “difettosa” nel titolo."
+    },
+    {
+      "id": "accessori",
+      "nome": "Niente accessori da soli",
+      "spiegazione": "Scarta controller (anche arcade), lettori disco, cover, cuffie, giochi e simili. “PS5 Pro con controller” passa."
+    },
+    {
+      "id": "foto",
+      "nome": "Niente foto e stampe",
+      "spiegazione": "Su Vinted scarta i titoli che iniziano con “foto” o parlano di poster e stampe."
+    },
+    {
+      "id": "descrizione_gonfiata",
+      "nome": "Niente descrizioni sospette",
+      "spiegazione": "Su Vinted scarta le descrizioni con più di 15 hashtag o più di 2000 caratteri."
+    },
+    {
+      "id": "truffe",
+      "nome": "Niente truffe",
+      "spiegazione": "Scarta chi vende solo la foto, chiede bonifici o contatti privati, propone concorsi o scrive in lingue insolite. Legge anche la traduzione. Meglio lasciarlo acceso."
+    }
+  ]
+}
