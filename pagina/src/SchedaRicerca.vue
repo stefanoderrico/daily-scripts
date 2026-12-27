@@ -218,6 +218,9 @@ function ripristina(id) {
                 <span class="nota">{{ regola.spiegazione }}</span>
                 <span class="etichette">
                   <span v-for="campo in regola.dove" :key="campo" class="etichetta">{{ campo }}</span>
+                  <span v-if="regola.fonti.length < FONTI.length" class="etichetta portale">
+                    Solo {{ regola.fonti.join(' e ') }}
+                  </span>
                 </span>
               </span>
               <input type="checkbox" role="switch" :checked="!valori.regole_spente.includes(regola.id)"

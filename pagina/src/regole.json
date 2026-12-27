@@ -7,6 +7,11 @@
       "dove": [
         "Titolo",
         "Modello (Vinted)"
+      ],
+      "fonti": [
+        "Vinted",
+        "Subito",
+        "eBay"
       ]
     },
     {
@@ -16,6 +21,11 @@
       "dove": [
         "Titolo",
         "Modello (Vinted)"
+      ],
+      "fonti": [
+        "Vinted",
+        "Subito",
+        "eBay"
       ]
     },
     {
@@ -26,6 +36,11 @@
         "Titolo",
         "Modello (Vinted)",
         "Descrizione"
+      ],
+      "fonti": [
+        "Vinted",
+        "Subito",
+        "eBay"
       ]
     },
     {
@@ -36,6 +51,11 @@
         "Titolo",
         "Modello (Vinted)",
         "Descrizione"
+      ],
+      "fonti": [
+        "Vinted",
+        "Subito",
+        "eBay"
       ]
     },
     {
@@ -46,6 +66,11 @@
         "Titolo",
         "Modello (Vinted)",
         "Descrizione"
+      ],
+      "fonti": [
+        "Vinted",
+        "Subito",
+        "eBay"
       ]
     },
     {
@@ -56,6 +81,11 @@
         "Titolo",
         "Modello (Vinted)",
         "Descrizione"
+      ],
+      "fonti": [
+        "Vinted",
+        "Subito",
+        "eBay"
       ]
     },
     {
@@ -66,6 +96,11 @@
         "Titolo",
         "Modello (Vinted)",
         "Descrizione"
+      ],
+      "fonti": [
+        "Vinted",
+        "Subito",
+        "eBay"
       ]
     }
   ],
@@ -77,6 +112,11 @@
       "dove": [
         "Titolo",
         "Modello (Vinted)"
+      ],
+      "fonti": [
+        "Vinted",
+        "Subito",
+        "eBay"
       ]
     },
     {
@@ -86,6 +126,11 @@
       "dove": [
         "Titolo",
         "Modello (Vinted)"
+      ],
+      "fonti": [
+        "Vinted",
+        "Subito",
+        "eBay"
       ]
     },
     {
@@ -95,6 +140,11 @@
       "dove": [
         "Titolo",
         "Modello (Vinted)"
+      ],
+      "fonti": [
+        "Vinted",
+        "Subito",
+        "eBay"
       ]
     },
     {
@@ -105,6 +155,11 @@
         "Titolo",
         "Modello (Vinted)",
         "Descrizione"
+      ],
+      "fonti": [
+        "Vinted",
+        "Subito",
+        "eBay"
       ]
     },
     {
@@ -114,6 +169,11 @@
       "dove": [
         "Titolo",
         "Modello (Vinted)"
+      ],
+      "fonti": [
+        "Vinted",
+        "Subito",
+        "eBay"
       ]
     },
     {
@@ -124,6 +184,11 @@
         "Titolo",
         "Modello (Vinted)",
         "Descrizione"
+      ],
+      "fonti": [
+        "Vinted",
+        "Subito",
+        "eBay"
       ]
     }
   ],
@@ -135,6 +200,11 @@
       "dove": [
         "Titolo",
         "Modello (Vinted)"
+      ],
+      "fonti": [
+        "Vinted",
+        "Subito",
+        "eBay"
       ]
     },
     {
@@ -144,6 +214,11 @@
       "dove": [
         "Titolo",
         "Modello (Vinted)"
+      ],
+      "fonti": [
+        "Vinted",
+        "Subito",
+        "eBay"
       ]
     },
     {
@@ -153,6 +228,11 @@
       "dove": [
         "Titolo",
         "Modello (Vinted)"
+      ],
+      "fonti": [
+        "Vinted",
+        "Subito",
+        "eBay"
       ]
     },
     {
@@ -162,6 +242,11 @@
       "dove": [
         "Titolo",
         "Modello (Vinted)"
+      ],
+      "fonti": [
+        "Vinted",
+        "Subito",
+        "eBay"
       ]
     },
     {
@@ -171,6 +256,11 @@
       "dove": [
         "Titolo",
         "Modello (Vinted)"
+      ],
+      "fonti": [
+        "Vinted",
+        "Subito",
+        "eBay"
       ]
     },
     {
@@ -180,32 +270,48 @@
       "dove": [
         "Titolo",
         "Modello (Vinted)"
+      ],
+      "fonti": [
+        "Vinted",
+        "Subito",
+        "eBay"
       ]
     },
     {
       "id": "foto",
       "nome": "Niente foto e stampe",
-      "spiegazione": "Su Vinted scarta chi inizia il titolo con “foto” o parla di poster e stampe.",
+      "spiegazione": "Scarta chi inizia il titolo con “foto” o parla di poster e stampe.",
       "dove": [
         "Titolo",
         "Modello (Vinted)"
+      ],
+      "fonti": [
+        "Vinted"
       ]
     },
     {
       "id": "descrizione_gonfiata",
       "nome": "Niente descrizioni sospette",
-      "spiegazione": "Su Vinted scarta le descrizioni con più di 15 hashtag o più di 2000 caratteri.",
+      "spiegazione": "Scarta le descrizioni con più di 15 hashtag o più di 2000 caratteri.",
       "dove": [
         "Descrizione"
+      ],
+      "fonti": [
+        "Vinted"
       ]
     },
     {
       "id": "truffe",
       "nome": "Niente truffe",
-      "spiegazione": "Scarta chi vende solo la foto, chiede bonifici o contatti privati, propone concorsi o scrive in lingue insolite. Legge anche la traduzione. Meglio lasciarlo acceso.",
+      "spiegazione": "Scarta chi vende solo la foto, chiede bonifici o contatti privati, propone concorsi o scrive in lingue insolite. Legge anche la traduzione. È più severo su Vinted, un po’ meno su eBay e meno ancora su Subito, dove accordarsi in privato è normale. Meglio lasciarlo acceso.",
       "dove": [
         "Titolo",
         "Descrizione"
+      ],
+      "fonti": [
+        "Vinted",
+        "Subito",
+        "eBay"
       ]
     }
   ],
@@ -217,6 +323,11 @@
       "dove": [
         "Titolo",
         "Modello (Vinted)"
+      ],
+      "fonti": [
+        "Vinted",
+        "Subito",
+        "eBay"
       ]
     },
     {
@@ -226,6 +337,11 @@
       "dove": [
         "Titolo",
         "Modello (Vinted)"
+      ],
+      "fonti": [
+        "Vinted",
+        "Subito",
+        "eBay"
       ]
     },
     {
@@ -235,23 +351,36 @@
       "dove": [
         "Titolo",
         "Modello (Vinted)"
+      ],
+      "fonti": [
+        "Vinted",
+        "Subito",
+        "eBay"
       ]
     },
     {
       "id": "descrizione_gonfiata",
       "nome": "Niente descrizioni sospette",
-      "spiegazione": "Su Vinted scarta le descrizioni con più di 15 hashtag o più di 2000 caratteri.",
+      "spiegazione": "Scarta le descrizioni con più di 15 hashtag o più di 2000 caratteri.",
       "dove": [
         "Descrizione"
+      ],
+      "fonti": [
+        "Vinted"
       ]
     },
     {
       "id": "truffe",
       "nome": "Niente truffe",
-      "spiegazione": "Scarta chi vende solo la foto, chiede bonifici o contatti privati, propone concorsi o scrive in lingue insolite. Legge anche la traduzione. Meglio lasciarlo acceso.",
+      "spiegazione": "Scarta chi vende solo la foto, chiede bonifici o contatti privati, propone concorsi o scrive in lingue insolite. Legge anche la traduzione. È più severo su Vinted, un po’ meno su eBay e meno ancora su Subito, dove accordarsi in privato è normale. Meglio lasciarlo acceso.",
       "dove": [
         "Titolo",
         "Descrizione"
+      ],
+      "fonti": [
+        "Vinted",
+        "Subito",
+        "eBay"
       ]
     }
   ]

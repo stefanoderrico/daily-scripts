@@ -17,7 +17,7 @@ from .annuncio import Annuncio
 from .filtri import (RAM_OLTRE_32, Filtro, accessorio_per, anti_truffa, chip_ammesso, cita,
                      descrizione_esclude, descrizione_non_gonfiata, esclude, esclude_combinazione, primo_motivo,
                      richiede, richiede_una, solo_su, sopra_prezzo_cita, venditore_affidabile)
-from .parametri import Parametri, interpreta
+from .parametri import FONTI, Parametri, interpreta
 from .schemi_truffa import (ANTI_TRUFFA_BASE, ANTI_TRUFFA_COMPLETO, ANTI_TRUFFA_PS5_VINTED, CONCORSI,
                             LINGUE_OK, TITOLO_VENDE_LA_FOTO, VENDE_LA_FOTO)
 
@@ -32,6 +32,7 @@ class Regola:
     dove: tuple[str, ...]                # i campi controllati, mostrati nella pagina
     titolo: tuple[Filtro, ...] = ()
     descrizione: tuple[Filtro, ...] = ()
+    fonti: tuple[str, ...] = FONTI       # i siti su cui agisce
 
 
 @dataclass(frozen=True)
@@ -56,9 +57,9 @@ class Ricerca:
         minimo_vinted = self.parametri.prezzo_min_vinted
         return minimo_vinted if fonte == "Vinted" and minimo_vinted is not None else self.parametri.prezzo_min
 
-    def regole_attive(self) -> list[Regola]:
+    def regole_attive(self, fonte: str) -> list[Regola]:
         ignorate = {*self.parametri.regole_spente, *self.parametri.regole_eliminate}
-        return [regola for regola in self.regole if regola.id not in ignorate]
+        return [regola for regola in self.regole if fonte in regola.fonti and regola.id not in ignorate]
 
     def _aggiunti(self, *dove: str) -> list[Filtro]:
         """I filtri aggiunti dalla pagina web che controllano uno di questi campi."""
@@ -70,14 +71,14 @@ class Ricerca:
         """Perché titolo o prezzo non vanno bene, oppure None."""
         if not self.minimo_su(annuncio.fonte) <= annuncio.prezzo <= self.parametri.prezzo_max:
             return "prezzo fuori dai limiti"
-        filtri = chain.from_iterable(regola.titolo for regola in self.regole_attive())
+        filtri = chain.from_iterable(regola.titolo for regola in self.regole_attive(annuncio.fonte))
         return primo_motivo((*filtri, *self._aggiunti("titolo")), annuncio)
 
     def motivo_descrizione(self, annuncio: Annuncio) -> str | None:
         """Perché descrizione o venditore non vanno bene, oppure None."""
         venditore = venditore_affidabile(self.parametri.recensioni_vinted, self.parametri.stelle_vinted)
         # il venditore viene prima perché è un controllo immediato, mentre altri filtri traducono il testo
-        filtri = chain.from_iterable(regola.descrizione for regola in self.regole_attive())
+        filtri = chain.from_iterable(regola.descrizione for regola in self.regole_attive(annuncio.fonte))
         return primo_motivo((solo_su("Vinted", venditore), *self._aggiunti("descrizione", "ovunque"), *filtri),
                             annuncio)
 
@@ -130,9 +131,10 @@ GUASTI = Regola(
 DESCRIZIONI_GONFIATE = Regola(
     id="descrizione_gonfiata",
     nome="Niente descrizioni sospette",
-    spiegazione="Su Vinted scarta le descrizioni con più di 15 hashtag o più di 2000 caratteri.",
+    spiegazione="Scarta le descrizioni con più di 15 hashtag o più di 2000 caratteri.",
     dove=("Descrizione",),
-    descrizione=(solo_su("Vinted", descrizione_non_gonfiata(max_hashtag=15, max_caratteri=2000)),),
+    descrizione=(descrizione_non_gonfiata(max_hashtag=15, max_caratteri=2000),),
+    fonti=("Vinted",),
 )
 
 
@@ -145,7 +147,8 @@ def niente_truffe(solo_vinted: Iterable[str] = ()) -> Regola:
         id="truffe",
         nome="Niente truffe",
         spiegazione="Scarta chi vende solo la foto, chiede bonifici o contatti privati, propone concorsi o "
-                    "scrive in lingue insolite. Legge anche la traduzione. Meglio lasciarlo acceso.",
+                    "scrive in lingue insolite. Legge anche la traduzione. È più severo su Vinted, un po’ meno su "
+                    "eBay e meno ancora su Subito, dove accordarsi in privato è normale. Meglio lasciarlo acceso.",
         dove=("Titolo", "Descrizione"),
         descrizione=(
             filtro("Vinted", [*ANTI_TRUFFA_COMPLETO, *CONCORSI, *solo_vinted]),
@@ -362,9 +365,10 @@ PS5 = Ricerca(
         Regola(
             id="foto",
             nome="Niente foto e stampe",
-            spiegazione="Su Vinted scarta chi inizia il titolo con “foto” o parla di poster e stampe.",
+            spiegazione="Scarta chi inizia il titolo con “foto” o parla di poster e stampe.",
             dove=TITOLO,
-            titolo=(solo_su("Vinted", esclude(*TITOLO_VENDE_LA_FOTO)),),
+            titolo=(esclude(*TITOLO_VENDE_LA_FOTO),),
+            fonti=("Vinted",),
         ),
         DESCRIZIONI_GONFIATE,
         niente_truffe(solo_vinted=ANTI_TRUFFA_PS5_VINTED),
@@ -389,4 +393,5 @@ def elenco_regole() -> dict[str, list[dict]]:
     """Le regole di ogni ricerca, come le mostra la pagina web; sotto "*" quelle delle ricerche create lì."""
     regole = {ricerca.nome: ricerca.regole for ricerca in RICERCHE} | {"*": REGOLE_GENERICHE}
     return {nome: [{"id": regola.id, "nome": regola.nome, "spiegazione": regola.spiegazione,
-                    "dove": list(regola.dove)} for regola in elenco] for nome, elenco in regole.items()}
+                    "dove": list(regola.dove), "fonti": list(regola.fonti)}
+                   for regola in elenco] for nome, elenco in regole.items()}

@@ -11,6 +11,8 @@ from pathlib import Path
 
 from curl_cffi import requests
 
+FONTI = ("Vinted", "Subito", "eBay")
+
 # Indirizzo e chiave pubblica: non sono segreti. A decidere chi può scrivere è supabase.sql.
 SUPABASE = json.loads((Path(__file__).resolve().parent.parent / "supabase.json").read_text())
 
@@ -47,7 +49,7 @@ class Parametri:
     prezzo_min_vinted: int | None = None   # se diverso da prezzo_min
     recensioni_vinted: int = 0             # minimo per i venditori di Vinted; 0 = nessun limite
     stelle_vinted: float = 0
-    fonti: tuple[str, ...] = ("Vinted", "Subito", "eBay")
+    fonti: tuple[str, ...] = FONTI
     requisiti: tuple[Requisito, ...] = ()     # aggiunti a mano; devono valere tutti
     esclusioni: tuple[Esclusione, ...] = ()   # aggiunte a mano; basta che ne valga una
     regole_spente: tuple[str, ...] = ()    # id delle regole di ricerche.py da non applicare
