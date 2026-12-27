@@ -175,6 +175,15 @@ def test_esclusione_non_valida(giro, avvisi, pagina, esclusione):
     assert avvisi == [(2, None)]
 
 
+def test_condizioni_con_e_senza_nome(giro, avvisi, pagina):
+    pagina["esclusioni"] = [{"dove": "titolo", "parole": ["rotto"], "in_ordine": False, "nome": "Rotti"},
+                            {"dove": "titolo", "parole": ["guasto"], "in_ordine": False}]
+    pagina["requisiti"] = [{"dove": "titolo", "parole": ["macbook"], "nome": "Solo Mac"}]
+    giro(macbook(2), replace(macbook(3), titolo="MacBook Pro 16 rotto"),
+         replace(macbook(4), titolo="MacBook Pro 16 guasto"))
+    assert avvisi == [(2, None)]
+
+
 def test_ricerca_spenta_e_riaccesa(giro, avvisi, pagina):
     pagina["attiva"] = False
     giro(macbook(2))

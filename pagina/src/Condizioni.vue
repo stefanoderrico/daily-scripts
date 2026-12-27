@@ -10,7 +10,10 @@ const LUOGHI = { titolo: 'Titolo', descrizione: 'Descrizione', ovunque: 'Entramb
 const esclusioni = props.tipo === 'esclusioni'
 const id = useId() // distingue i pulsanti di opzione delle varie schede
 
+const daRinominare = ref(null) // la posizione nell'elenco, oppure null
+
 // La condizione che si sta scrivendo: di solito una parola sola, ma se ne possono aggiungere altre.
+const nome = ref('')
 const parole = ref([''])
 const dove = ref('titolo')
 const inOrdine = ref(false)
@@ -24,12 +27,18 @@ const descrivi = ({ parole, in_ordine }) =>
 
 function aggiungi() {
   if (!pulite.value.length) return
-  const nuova = { dove: dove.value, parole: pulite.value }
+  const nuova = { nome: nome.value.trim(), dove: dove.value, parole: pulite.value }
   if (esclusioni) nuova.in_ordine = inOrdine.value && pulite.value.length > 1
   const uguale = (altra) => altra.dove === nuova.dove && descrivi(altra) === descrivi(nuova)
   if (!condizioni.value.some(uguale)) condizioni.value = [...condizioni.value, nuova]
+  nome.value = ''
   parole.value = ['']
   inOrdine.value = false
+}
+
+function rinomina(indice, nuovoNome) {
+  condizioni.value = condizioni.value.map((altra, i) => (i === indice ? { ...altra, nome: nuovoNome.trim() } : altra))
+  daRinominare.value = null
 }
 
 async function altraParola() {
@@ -45,9 +54,22 @@ async function altraParola() {
       : 'Un annuncio viene segnalato solo se le rispetta tutte.' }}
   </p>
   <ul v-if="condizioni.length" class="elenco">
-    <li v-for="(condizione, indice) in condizioni" :key="indice" class="riga">
-      <span>{{ descrivi(condizione) }} <span class="etichetta">{{ LUOGHI[condizione.dove] }}</span></span>
-      <button type="button" class="testuale" :aria-label="`Elimina ${descrivi(condizione)}`"
+    <li v-for="(condizione, indice) in condizioni" :key="indice">
+      <!-- "change" scatta con Invio o uscendo dal campo, se il nome è cambiato; "blur" chiude in ogni caso -->
+      <input v-if="daRinominare === indice" type="text" maxlength="60" enterkeyhint="done" aria-label="Nome del filtro"
+             :value="condizione.nome" placeholder="Nome del filtro" @vue:mounted="({ el }) => el.focus()"
+             @keydown.enter.prevent="$event.target.blur()" @change="rinomina(indice, $event.target.value)"
+             @blur="daRinominare = null">
+      <div class="riga">
+        <span>
+          <strong v-if="condizione.nome">{{ condizione.nome }}</strong>
+          <span :class="{ nota: condizione.nome }">{{ descrivi(condizione) }}</span>
+          <span class="etichetta">{{ LUOGHI[condizione.dove] }}</span>
+        </span>
+      </div>
+      <button type="button" class="testuale" :aria-label="`Rinomina ${condizione.nome || descrivi(condizione)}`"
+              @click="daRinominare = indice">{{ condizione.nome ? 'Rinomina' : 'Dai un nome' }}</button>
+      <button type="button" class="testuale" :aria-label="`Elimina ${condizione.nome || descrivi(condizione)}`"
               @click="condizioni = condizioni.filter((_, i) => i !== indice)">Elimina</button>
     </li>
   </ul>
@@ -84,6 +106,9 @@ async function altraParola() {
       </div>
       <p v-if="dove !== 'descrizione'" class="nota">Su Vinted il titolo comprende anche il modello scelto dal venditore.</p>
     </fieldset>
+    <label>Nome (facoltativo)
+      <input v-model="nome" type="text" enterkeyhint="done" maxlength="60" placeholder="Per riconoscerlo nell’elenco">
+    </label>
     <button type="button" class="secondario" :disabled="!pulite.length" @click="aggiungi">Aggiungi</button>
   </div>
 </template>
