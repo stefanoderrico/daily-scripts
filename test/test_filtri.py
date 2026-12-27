@@ -123,6 +123,29 @@ def test_regola_spenta(ricerca, regola, titolo, campi):
     assert motivo(spenta, titolo, **campi) is None
 
 
+class AnnuncioSpiato(Annuncio):
+    """Ricorda quali campi di testo sono stati letti."""
+    def __getattribute__(self, nome):
+        if nome in ("titolo", "modello", "descrizione"):
+            campi_letti.add(nome)
+        return super().__getattribute__(nome)
+
+
+campi_letti = set()
+
+
+@pytest.mark.parametrize("regola", [regola for ricerca in RICERCHE for regola in ricerca.regole],
+                         ids=lambda regola: regola.nome)
+def test_la_pagina_dice_quali_campi_legge_la_regola(regola):
+    campi_letti.clear()
+    for fonte in ("Vinted", "Subito", "eBay"):
+        annuncio = AnnuncioSpiato(1, fonte, "x", 10_000, "", modello="x", descrizione="x")
+        for filtro in (*regola.titolo, *regola.descrizione):
+            filtro(annuncio)
+    nomi = {"titolo": "Titolo", "modello": "Modello (Vinted)", "descrizione": "Descrizione"}
+    assert {nomi[campo] for campo in campi_letti} == set(regola.dove)
+
+
 def test_elenco_delle_regole_per_la_pagina():
     for ricerca in RICERCHE:
         assert len({regola.id for regola in ricerca.regole}) == len(ricerca.regole)
