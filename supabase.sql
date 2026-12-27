@@ -19,6 +19,7 @@ create table public.parametri (
     -- "nome": "…"}, con il nome facoltativo; i blocchi sono spiegati in monitor/parametri.py
     requisiti         jsonb not null default '[]' check (jsonb_typeof(requisiti) = 'array'),
     esclusioni        jsonb not null default '[]' check (jsonb_typeof(esclusioni) = 'array'),
+    traduzione        boolean not null default false,  -- cerca requisiti ed esclusioni anche nel testo tradotto
     regole_spente     text[] not null default '{}',   -- id delle regole di monitor/ricerche.py
     regole_eliminate  text[] not null default '{}',   -- come sopra, ma la pagina non le mostra più nell'elenco
 
@@ -37,10 +38,12 @@ alter table public.parametri enable row level security;
 
 grant select on public.parametri to anon, authenticated;
 grant update (attiva, prezzo_min, prezzo_max, prezzo_min_vinted, recensioni_vinted, stelle_vinted, fonti,
-              requisiti, esclusioni, regole_spente, regole_eliminate, testi, categoria_subito, categoria_vinted)
+              requisiti, esclusioni, traduzione, regole_spente, regole_eliminate, testi, categoria_subito,
+              categoria_vinted)
     on public.parametri to authenticated;
 grant insert (ricerca, attiva, prezzo_min, prezzo_max, prezzo_min_vinted, recensioni_vinted, stelle_vinted, fonti,
-              requisiti, esclusioni, regole_spente, regole_eliminate, testi, categoria_subito, categoria_vinted)
+              requisiti, esclusioni, traduzione, regole_spente, regole_eliminate, testi, categoria_subito,
+              categoria_vinted)
     on public.parametri to authenticated;
 grant delete on public.parametri to authenticated;
 

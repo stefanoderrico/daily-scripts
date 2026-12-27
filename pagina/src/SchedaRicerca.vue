@@ -18,7 +18,7 @@ const MASSIMO_TESTI = 3
 const INIZIALI = {
   attiva: true, fonti: FONTI, testi: [''], categoria_subito: 'usato', categoria_vinted: null,
   prezzo_min: 0, prezzo_max: '', prezzo_min_vinted: null, recensioni_vinted: 6, stelle_vinted: 4.5,
-  requisiti: [], esclusioni: [], regole_spente: [], regole_eliminate: [],
+  requisiti: [], esclusioni: [], traduzione: false, regole_spente: [], regole_eliminate: [],
 }
 // Copia anche gli elenchi, che altrimenti sarebbero in comune fra i valori salvati e quelli nel modulo.
 const copia = (riga) =>
@@ -275,6 +275,14 @@ function ripristina(id) {
         <h3>Parole da escludere</h3>
         <Condizioni v-model="valori.esclusioni" tipo="esclusioni" />
       </section>
+
+      <label v-if="valori.requisiti.length + valori.esclusioni.length" class="riga">
+        <span>
+          <strong>Cerca anche nella traduzione</strong>
+          <span class="nota">Le parole obbligatorie e da escludere si cercano anche nell’annuncio tradotto in italiano.</span>
+        </span>
+        <input v-model="valori.traduzione" type="checkbox" role="switch">
+      </label>
 
       <template v-if="valori.testi && !nuova">
         <button v-if="!daConfermare" type="button" class="testuale pericolo" @click="daConfermare = true">

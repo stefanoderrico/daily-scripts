@@ -98,33 +98,46 @@ SPAZIO = r"[^\w.,;:!?\n]+"
 POCO_DOPO = rf"{SPAZIO}(?:\w+{SPAZIO}){{0,3}}"
 
 
-def scarta_se(condizione: Condizione) -> Filtro:
+def scarta_se(condizione: Condizione, tradotto: bool = False) -> Filtro:
     """Il filtro per una condizione da escludere: quelle della pagina web e le regole più semplici."""
-    vale = _verifica(condizione)
+    vale = _verifica(condizione, tradotto)
     return lambda annuncio: f"contiene: {condizione}" if vale(annuncio) else None
 
 
-def scarta_se_non(condizione: Condizione) -> Filtro:
-    """Il filtro per le parole obbligatorie aggiunte dalla pagina web."""
-    vale = _verifica(condizione)
-    return lambda annuncio: None if vale(annuncio) else f"manca: {condizione}"
+def scarta_se_non(condizione: Condizione, tradotto: bool = False) -> Filtro:
+    """Il filtro per le parole obbligatorie aggiunte dalla pagina web. Nel dubbio non scarta."""
+    vale = _verifica(condizione, tradotto)
+    return lambda annuncio: f"manca: {condizione}" if vale(annuncio) is False else None
 
 
-def _verifica(condizione: Condizione) -> Callable[[Annuncio], bool]:
-    """Costruisce la funzione che dice se in un annuncio si trovano tutti i blocchi della condizione."""
+def _verifica(condizione: Condizione, tradotto: bool) -> Callable[[Annuncio], bool | None]:
+    """Costruisce la funzione che dice se in un annuncio si trovano tutti i blocchi della condizione.
+
+    Con tradotto li cerca anche nella traduzione, e risponde None se servirebbe ma il servizio non funziona.
+    """
     schemi = [POCO_DOPO.join(_una_di(passo) for passo in blocco) for blocco in condizione.blocchi]
 
-    def vale(annuncio: Annuncio) -> bool:
-        testo = _testo_di(annuncio, condizione.dove)
-        return all(re.search(schema, testo, re.I) for schema in schemi)
+    def si_trovano(testi: list[str]) -> bool:
+        return all(re.search(schema, "\n".join(testi), re.I) for schema in schemi)
+
+    def vale(annuncio: Annuncio) -> bool | None:
+        testi = _testi_di(annuncio, condizione.dove)
+        if si_trovano(testi):
+            return True
+        if not tradotto:
+            return False
+        traduzioni = [traduci(testo) for testo in testi]
+        if si_trovano([*testi, *(traduzione for traduzione, _ in traduzioni)]):
+            return True
+        return None if any(lingua is None for _, lingua in traduzioni) else False
     return vale
 
 
-def _testo_di(annuncio: Annuncio, dove: str) -> str:
+def _testi_di(annuncio: Annuncio, dove: str) -> list[str]:
     if dove == "titolo":
-        return annuncio.titolo_e_modello
+        return [annuncio.titolo_e_modello]
     descrizione = annuncio.descrizione or ""
-    return descrizione if dove == "descrizione" else f"{annuncio.titolo_e_modello}\n{descrizione}"
+    return [descrizione] if dove == "descrizione" else [annuncio.titolo_e_modello, descrizione]
 
 
 def _una_di(parole: Iterable[str]) -> str:

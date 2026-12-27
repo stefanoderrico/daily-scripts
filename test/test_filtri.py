@@ -147,6 +147,31 @@ def test_regola_spenta(ricerca, regola, titolo, campi):
         assert motivo(spenta, titolo, **campi) is None
 
 
+@pytest.mark.parametrize("campo, dove, scartato, scartato_senza_servizio", [
+    ("esclusioni", "titolo", True, False),
+    ("esclusioni", "ovunque", True, False),
+    ("requisiti", "titolo", False, False),   # nel dubbio l'annuncio passa
+    ("requisiti", "descrizione", False, False),
+])
+def test_condizioni_nella_traduzione(monkeypatch, campo, dove, scartato, scartato_senza_servizio):
+    condizione = Condizione(dove, [[["guasta"]]])
+    spenta = replace(PS5, parametri=replace(PS5.parametri, **{campo: (condizione,)}))
+    accesa = replace(spenta, parametri=replace(spenta.parametri, traduzione=True))
+    annuncio = {"titolo": "PS5 Pro defekt", "descrizione": "defekt"}
+
+    monkeypatch.setattr(filtri, "traduci", lambda testo: (testo.replace("defekt", "guasta"), "de"))
+    assert bool(motivo(spenta, **annuncio)) is (campo == "requisiti")
+    assert bool(motivo(accesa, **annuncio)) is scartato
+    monkeypatch.setattr(filtri, "traduci", lambda testo: ("", None))
+    assert bool(motivo(accesa, **annuncio)) is scartato_senza_servizio
+
+
+def test_parola_obbligatoria_assente_anche_dalla_traduzione(monkeypatch):
+    monkeypatch.setattr(filtri, "traduci", lambda testo: (testo, "it"))
+    parametri = replace(PS5.parametri, requisiti=(Condizione("titolo", [[["2tb"]]]),), traduzione=True)
+    assert motivo(replace(PS5, parametri=parametri), "PS5 Pro") == "manca: 2tb"
+
+
 def test_condizioni_obbligatorie_valgono_tutte():
     requisiti = (Condizione("titolo", [[["2tb"]]]), Condizione("ovunque", [[["garanzia"]]]))
     ricerca = replace(PS5, parametri=replace(PS5.parametri, requisiti=requisiti))

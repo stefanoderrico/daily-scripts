@@ -62,24 +62,36 @@ class Ricerca:
         ignorate = {*self.parametri.regole_spente, *self.parametri.regole_eliminate}
         return [regola for regola in self.regole if fonte in regola.fonti and regola.id not in ignorate]
 
-    def _aggiunti(self, *dove: str) -> list[Filtro]:
-        """I filtri aggiunti dalla pagina web che controllano uno di questi campi."""
-        return [*(scarta_se_non(requisito) for requisito in self.parametri.requisiti if requisito.dove in dove),
-                *(scarta_se(esclusione) for esclusione in self.parametri.esclusioni if esclusione.dove in dove)]
+    def _aggiunti_titolo(self) -> list[Filtro]:
+        """I filtri aggiunti dalla pagina web che leggono solo il titolo."""
+        # se vale anche la traduzione, che si chiede più avanti, una parola che manca qui potrebbe trovarsi lì
+        requisiti = () if self.parametri.traduzione else self.parametri.requisiti
+        return [*(scarta_se_non(requisito) for requisito in requisiti if requisito.dove == "titolo"),
+                *(scarta_se(esclusione) for esclusione in self.parametri.esclusioni if esclusione.dove == "titolo")]
+
+    def _aggiunti_descrizione(self) -> list[Filtro]:
+        """Gli altri filtri aggiunti dalla pagina web; con la traduzione, tutti."""
+        tradotto = self.parametri.traduzione
+
+        def restanti(condizioni: Iterable[Condizione]) -> list[Condizione]:
+            return [condizione for condizione in condizioni if tradotto or condizione.dove != "titolo"]
+
+        return [*(scarta_se_non(requisito, tradotto) for requisito in restanti(self.parametri.requisiti)),
+                *(scarta_se(esclusione, tradotto) for esclusione in restanti(self.parametri.esclusioni))]
 
     def motivo_titolo(self, annuncio: Annuncio) -> str | None:
         """Perché titolo o prezzo non vanno bene, oppure None."""
         if not self.minimo_su(annuncio.fonte) <= annuncio.prezzo <= self.parametri.prezzo_max:
             return "prezzo fuori dai limiti"
         filtri = chain.from_iterable(regola.titolo for regola in self.regole_attive(annuncio.fonte))
-        return primo_motivo((*filtri, *self._aggiunti("titolo")), annuncio)
+        return primo_motivo((*filtri, *self._aggiunti_titolo()), annuncio)
 
     def motivo_descrizione(self, annuncio: Annuncio) -> str | None:
         """Perché descrizione o venditore non vanno bene, oppure None."""
         venditore = venditore_affidabile(self.parametri.recensioni_vinted, self.parametri.stelle_vinted)
         # il venditore viene prima perché è un controllo immediato, mentre altri filtri traducono il testo
         filtri = chain.from_iterable(regola.descrizione for regola in self.regole_attive(annuncio.fonte))
-        return primo_motivo((solo_su("Vinted", venditore), *self._aggiunti("descrizione", "ovunque"), *filtri),
+        return primo_motivo((solo_su("Vinted", venditore), *self._aggiunti_descrizione(), *filtri),
                             annuncio)
 
     def chiave(self, annuncio: Annuncio) -> int | str:

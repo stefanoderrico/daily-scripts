@@ -2,6 +2,7 @@
 
 import logging
 import re
+from functools import cache
 
 from curl_cffi import requests
 
@@ -12,14 +13,15 @@ MAX_CARATTERI = 4500
 CARATTERI_PER_RICHIESTA = 1500
 
 
+@cache   # più filtri chiedono la traduzione dello stesso testo
 def traduci(testo: str) -> tuple[str, str | None]:
     """Restituisce (traduzione, codice della lingua originale), oppure ("", None) se non riesce.
 
-    Un errore non blocca il controllo: i filtri lavorano comunque sul testo originale.
+    Se non c'è niente da tradurre la lingua è "". Un errore non blocca il controllo: i filtri lavorano comunque sul testo originale.
     """
     testo = re.sub(r"#\w+", " ", testo)             # gli hashtag sono solo riempitivo
     testo = " ".join(testo.split())[:MAX_CARATTERI]
-    traduzioni, lingua = [], None
+    traduzioni, lingua = [], ""
     try:
         for inizio in range(0, len(testo), CARATTERI_PER_RICHIESTA):
             risposta = requests.get(URL, timeout=15, params={
