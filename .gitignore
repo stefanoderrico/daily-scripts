@@ -3,3 +3,5 @@ dati/
 __pycache__/
 .pytest_cache/
 *.plist
+node_modules/
+dist/

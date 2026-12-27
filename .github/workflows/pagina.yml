@@ -1,0 +1,43 @@
+name: Pagina web
+
+# Compila la pagina e la pubblica su GitHub Pages quando cambia qualcosa che la riguarda.
+on:
+  push:
+    branches: [main]
+    paths: ["pagina/**", "supabase.json", ".github/workflows/pagina.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pagina
+  cancel-in-progress: true
+
+jobs:
+  pubblica:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: github-pages
+      url: ${{ steps.pubblicazione.outputs.page_url }}
+    defaults:
+      run:
+        working-directory: pagina
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: pagina/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: pagina/dist
+      - id: pubblicazione
+        uses: actions/deploy-pages@v5
