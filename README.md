@@ -39,7 +39,8 @@ cerca → già visto? → filtri su titolo e prezzo → scarica la descrizione �
   qualsiasi prodotto. Al primo giro segnala i più economici fra gli annunci già online, al massimo 20 divisi fra
   i siti, e memorizza gli altri.
 - **Vedere, spegnere o eliminare un filtro:** dalla pagina web, che elenca le regole di ogni ricerca. Quelle
-  eliminate restano nel codice e si possono ripristinare.
+  eliminate restano nel codice e si possono ripristinare. Le regole più semplici, create con `scarta_parole`, si
+  possono anche modificare: la versione nuova si aggiunge alle parole da escludere, l'originale resta ripristinabile.
 - **Chiedere o escludere parole:** dalla pagina web, nel titolo, nella descrizione o in entrambi. Un filtro è fatto
   di blocchi, tutti da trovare (AND). Ogni blocco è una parola, con eventuali alternative (OR), oppure una
   sequenza di parole vicine: `[senza → cavi / caricatore] e [ritiro / a mano]`. I filtri da escludere
