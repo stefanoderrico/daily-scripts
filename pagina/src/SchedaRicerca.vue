@@ -135,11 +135,15 @@ function ripristina(id) {
                  title="Non può contenere i due punti né iniziare con #" placeholder="Nintendo Switch OLED">
           <span>Compare negli avvisi e diventa il titolo della sezione su Telegram. Poi non si cambia.</span>
         </label>
-        <label v-for="(_, indice) in valori.testi" :key="indice">
-          {{ indice ? 'Oppure' : 'Testo da cercare' }}
-          <input v-model="valori.testi[indice]" type="text" autocapitalize="none" maxlength="80" :required="!indice"
-                 pattern=".*\S.*" title="Scrivi almeno una parola" placeholder="switch oled">
-        </label>
+        <div v-for="(_, indice) in valori.testi" :key="indice" class="campo">
+          <label>
+            {{ indice ? 'Oppure' : 'Testo da cercare' }}
+            <input v-model="valori.testi[indice]" type="text" autocapitalize="none" maxlength="80" :required="!indice"
+                   pattern=".*\S.*" title="Scrivi almeno una parola" placeholder="switch oled">
+          </label>
+          <button v-if="valori.testi.length > 1" type="button" class="testuale" :aria-label="`Togli il testo ${indice + 1}`"
+                  @click="valori.testi.splice(indice, 1)">Togli</button>
+        </div>
         <button v-if="valori.testi.length < MASSIMO_TESTI" type="button" class="testuale" @click="valori.testi.push('')">
           + Aggiungi un altro modo di scriverlo
         </button>

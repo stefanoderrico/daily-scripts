@@ -78,8 +78,12 @@ async function altraParola() {
   <div class="nuova" @keydown.enter.prevent="$event.target.matches('button') ? $event.target.click() : aggiungi()">
     <template v-for="(_, indice) in parole" :key="indice">
       <span v-if="indice" class="nota">{{ unione(inOrdine) }}</span>
-      <input ref="campi" v-model="parole[indice]" type="text" enterkeyhint="done" autocapitalize="none" maxlength="60"
-             :aria-label="`Parola o frase ${indice + 1}`" placeholder="Parola o frase">
+      <div class="campo">
+        <input ref="campi" v-model="parole[indice]" type="text" enterkeyhint="done" autocapitalize="none" maxlength="60"
+               :aria-label="`Parola o frase ${indice + 1}`" placeholder="Parola o frase">
+        <button v-if="parole.length > 1" type="button" class="testuale" :aria-label="`Togli il campo ${indice + 1}`"
+                @click="parole.splice(indice, 1)">Togli</button>
+      </div>
     </template>
     <button type="button" class="testuale" @click="altraParola">
       {{ esclusioni ? '+ Combina con un’altra parola' : '+ Aggiungi un’alternativa' }}
