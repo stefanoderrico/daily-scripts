@@ -32,9 +32,14 @@ def test_vinted_risultati(attributo, titolo, modello, prezzo):
     assert (annuncio.id, annuncio.url) == (12, "https://www.vinted.it/items/12-x")
 
 
-def test_vinted_senza_risultati_e_un_errore():
+def test_vinted_pagina_sconosciuta():
     with pytest.raises(RuntimeError):
         rispondi(Vinted(), "<html></html>").cerca(PS5, "ps5 pro")
+
+
+def test_vinted_nessun_articolo_trovato():
+    pagina = '<div data-testid="search-empty-state">Nessun articolo trovato</div>'
+    assert rispondi(Vinted(), pagina).cerca(PS5, "ps5 pro") == []
 
 
 def test_vinted_dettagli():

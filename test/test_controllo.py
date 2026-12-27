@@ -2,25 +2,32 @@
 
 import json
 from dataclasses import replace
+from types import SimpleNamespace
 
 import pytest
 
-from monitor import controllo, notifiche, parametri, stato
+from monitor import controllo, filtri, notifiche, parametri, ricerche, stato
 from monitor.annuncio import Annuncio
 from monitor.controllo import Controllo
 from monitor.fonti import Fonte
-from monitor.ricerche import MACBOOK
+from monitor.ricerche import MACBOOK, crea_ricerche
 from monitor.stato import Stato
 
 
-class SitoFinto(Fonte):
-    nome = "Vinted"
+@pytest.fixture(autouse=True)
+def senza_traduzione(monkeypatch):
+    monkeypatch.setattr(filtri, "traduci", lambda testo: ("", ""))
 
-    def __init__(self):
+
+class SitoFinto(Fonte):
+    def __init__(self, nome="Vinted"):
+        self.nome = nome
+        self.testi_cercati = []
         self.annunci = []
         self.descrizione_leggibile = True
 
     def cerca(self, ricerca, testo):
+        self.testi_cercati.append(testo)
         return [replace(annuncio) for annuncio in self.annunci]
 
     def leggi_dettagli(self, annuncio):
@@ -46,7 +53,7 @@ def avvisi(monkeypatch):
 
     mandati = Avvisi()
 
-    def segnala(annuncio, ricerca, prezzo_precedente=None):
+    def segnala(annuncio, ricerca, argomenti, prezzo_precedente=None):
         if mandati.funziona:
             mandati.append((annuncio.id, prezzo_precedente))
         return mandati.funziona
@@ -58,7 +65,7 @@ def avvisi(monkeypatch):
 @pytest.fixture
 def giro(sito, avvisi, tmp_path, monkeypatch):
     """Esegue un controllo completo, rileggendo la memoria da disco come su GitHub."""
-    monkeypatch.setattr(controllo, "RICERCHE", (MACBOOK,))
+    monkeypatch.setattr(ricerche, "RICERCHE", (MACBOOK,))
     monkeypatch.setattr(controllo, "pausa", lambda *_: None)
     monkeypatch.setattr(parametri, "configurati", lambda: False)
 
@@ -113,15 +120,17 @@ def test_errore_se_vinted_non_risponde(giro, sito, monkeypatch):
 
 @pytest.fixture
 def pagina(monkeypatch):
-    """La riga dei MacBook su Supabase. Mettere pagina["guasto"] = True per simulare un errore."""
-    riga = {"ricerca": MACBOOK.nome, "posizione": 1, "proprietario": "x", "guasto": False,
+    """La riga dei MacBook su Supabase. Mettere pagina["guasto"] = True per simulare un errore, e
+    in pagina["altre"] le righe delle ricerche create dalla pagina."""
+    riga = {"ricerca": MACBOOK.nome, "posizione": 1, "proprietario": "x", "guasto": False, "altre": [],
             "attiva": True, "prezzo_min": 250, "prezzo_max": 1750, "prezzo_min_vinted": None,
-            "recensioni_vinted": 0, "stelle_vinted": 0, "esclusioni": [], "regole_spente": []}
+            "recensioni_vinted": 0, "stelle_vinted": 0, "esclusioni": [], "regole_spente": [],
+            "requisiti": [], "regole_eliminate": [], "fonti": ["Vinted", "Subito", "eBay"], "testi": None}
 
     def scarica():
         if riga["guasto"]:
             raise ConnectionError("503")
-        return [dict(riga)]
+        return [dict(riga), *riga["altre"]]
 
     monkeypatch.setattr(parametri, "scarica", scarica)
     monkeypatch.setattr(parametri, "configurati", lambda: True)
@@ -170,37 +179,167 @@ def test_ricerca_spenta_e_riaccesa(giro, avvisi, pagina):
     assert avvisi == [(4, None)]
 
 
+def test_portale_spento_e_riacceso(giro, avvisi, sito, pagina):
+    pagina["fonti"] = ["Subito"]
+    sito.testi_cercati.clear()
+    giro(macbook(2))
+    assert sito.testi_cercati == []
+    pagina["fonti"] = ["Subito", "Vinted"]
+    giro(macbook(2))
+    assert avvisi == []
+    giro(macbook(3))
+    assert avvisi == [(3, None)]
+
+
+def nuova_ricerca(**campi):
+    """La riga di una ricerca creata dalla pagina web."""
+    return {"ricerca": "Mac qualsiasi", "attiva": True, "prezzo_min": 0, "prezzo_max": 5000,
+            "fonti": ["Vinted", "Subito", "eBay"], "testi": ["macbook"], "categoria_subito": "informatica",
+            "categoria_vinted": None, **campi}
+
+
+def test_ricerca_creata_dalla_pagina(giro, avvisi, pagina):
+    pagina["altre"] = [nuova_ricerca()]
+    giro(macbook(1), macbook(2, 3000))             # il primo giro memorizza e basta
+    assert avvisi == []
+    giro(macbook(2, 3000), macbook(3, 3000), macbook(4))
+    assert avvisi == [(4, None), (3, None), (4, None)]   # il 3 costa troppo per la ricerca dei MacBook
+    giro(macbook(3, 2900))
+    assert avvisi[3:] == [(3, 3000)]
+
+
+def test_ricerca_senza_risultati_al_primo_giro(giro, avvisi, pagina):
+    pagina["altre"] = [nuova_ricerca()]
+    giro()
+    giro(macbook(2, 3000))
+    assert avvisi == [(2, None)]
+
+
+@pytest.mark.parametrize("cambio", [
+    lambda altre: altre[0].update(testi=["macbook pro"]),
+    lambda altre: altre[0].update(categoria_subito="usato"),
+])
+def test_cambiare_che_cosa_si_cerca_riparte_da_capo(giro, avvisi, pagina, cambio):
+    pagina["altre"] = [nuova_ricerca()]
+    giro()
+    cambio(pagina["altre"])
+    giro(macbook(2, 3000), macbook(3, 3000))
+    assert avvisi == []
+
+
+def test_ricerca_eliminata_e_ricreata(giro, avvisi, pagina):
+    for altre in ([nuova_ricerca()], [], [nuova_ricerca()]):
+        pagina["altre"] = altre
+        giro(macbook(2, 3000))
+    assert avvisi == []
+
+
+def test_su_ebay_un_solo_testo_nuovo_per_giro(tmp_path, avvisi, pagina, monkeypatch):
+    monkeypatch.setattr(ricerche, "RICERCHE", (MACBOOK,))
+    monkeypatch.setattr(controllo, "pausa", lambda *_: None)
+    pagina["altre"] = [nuova_ricerca(testi=["a", "b"]), nuova_ricerca(ricerca="Altro", testi=["c"])]
+    ebay = SitoFinto("eBay")
+    for _ in range(50):
+        ebay.testi_cercati.clear()
+        Controllo([ebay], Stato(tmp_path)).esegui()
+        assert ebay.testi_cercati[0] == "macbook pro 16" and len(ebay.testi_cercati) == 2
+    memoria = Stato(tmp_path)
+    assert all(memoria.avviata(ricerca.segnaposto("eBay", testo))
+               for ricerca in crea_ricerche(pagina["altre"]) for testo in ricerca.testi)
+
+
+def test_vinted_puo_essere_spento_ovunque(giro, pagina):
+    pagina["fonti"] = []
+    giro(macbook(2))   # nessun errore
+
+
 def test_la_memoria_non_dimentica_gli_annunci_online(tmp_path, monkeypatch):
     monkeypatch.setattr(stato, "MAX_ANNUNCI", 3)
     (tmp_path / "vinted_seen.json").write_text(json.dumps(["#init:x", 1, "s2", 3]))
     (tmp_path / "vinted_prezzi.json").write_text(json.dumps({"1": 10.0, "s2": 20.0}))
     memoria = Stato(tmp_path)
     for id_annuncio in (1, 4):   # il più vecchio è ancora online, e ne arriva uno nuovo
-        memoria.registra(macbook(id_annuncio, 5))
+        memoria.registra(id_annuncio, 5)
     memoria.salva()
     assert json.loads((tmp_path / "vinted_seen.json").read_text()) == ["#init:x", 3, 1, 4]
     assert json.loads((tmp_path / "vinted_prezzi.json").read_text()) == {"1": 5, "4": 5}
 
 
-@pytest.mark.parametrize("ok", [True, False])
-def test_telegram(monkeypatch, ok):
-    richieste = []
+class TelegramFinto:
+    """Ricorda i messaggi ricevuti e, come quello vero, numera le sezioni che crea."""
+    def __init__(self):
+        self.messaggi = []
+        self.sezioni = {}      # numero -> nome
+        self.ultima = 0
+        self.rifiuta = None    # metodo a cui rispondere con un errore
 
-    class Risposta:
-        status_code, text = 400, "chat not found"
+    def post(self, url, json, timeout):
+        metodo = url.rsplit("/", 1)[1]
+        sezione = json.get("message_thread_id")
+        if metodo == self.rifiuta:
+            return self._rispondi(400, description="not enough rights")
+        if sezione and sezione not in self.sezioni:
+            return self._rispondi(400, description="Bad Request: message thread not found")
+        if metodo == "createForumTopic":
+            self.ultima += 1
+            self.sezioni[self.ultima] = json["name"]
+            return self._rispondi(200, result={"message_thread_id": self.ultima})
+        self.messaggi.append((json["chat_id"], sezione, json["text"]))
+        return self._rispondi(200, result={})
 
-    def post(url, json, timeout):
-        richieste.append(json)
-        risposta = Risposta()
-        risposta.ok = ok
-        return risposta
+    @staticmethod
+    def _rispondi(stato_http, **contenuto):
+        return SimpleNamespace(status_code=stato_http, ok=stato_http == 200, text=json.dumps(contenuto),
+                               json=lambda: contenuto)
 
-    monkeypatch.setattr(notifiche.requests, "post", post)
+
+@pytest.fixture
+def telegram(monkeypatch):
+    finto = TelegramFinto()
+    monkeypatch.setattr(notifiche.requests, "post", finto.post)
     monkeypatch.setattr(notifiche.sys, "platform", "linux")
-    for variabile in ("TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "TELEGRAM_CHAT_ID_MAC", "TELEGRAM_CHAT_ID_SUBITO"):
+    for variabile in ("TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "TELEGRAM_CHAT_ID_MAC", "TELEGRAM_CHAT_ID_SUBITO",
+                      "TELEGRAM_CHAT_ID_ARGOMENTI"):
         monkeypatch.setenv(variabile, variabile)
+    return finto
 
-    assert notifiche.segnala(macbook(1), MACBOOK) is ok
-    notifiche.segnala(replace(macbook(1), fonte="Subito", luogo="Roma"), MACBOOK, prezzo_precedente=1200)
-    assert [r["chat_id"] for r in richieste] == ["TELEGRAM_CHAT_ID_MAC", "TELEGRAM_CHAT_ID_SUBITO"]
-    assert richieste[1]["text"].startswith("📉 MacBook Pro 16: da 1200 a 1000 € (Subito, Roma)\nMacBook Pro 16\n")
+
+def test_telegram(telegram):
+    assert notifiche.segnala(macbook(1), MACBOOK, {})
+    assert notifiche.segnala(replace(macbook(1), fonte="Subito", luogo="Roma"), MACBOOK, {}, prezzo_precedente=1200)
+    assert [messaggio[:2] for messaggio in telegram.messaggi] == [
+        ("TELEGRAM_CHAT_ID_MAC", None), ("TELEGRAM_CHAT_ID_SUBITO", None)]
+    assert telegram.messaggi[1][2].startswith(
+        "📉 MacBook Pro 16: da 1200 a 1000 € (Subito, Roma)\nMacBook Pro 16\n")
+    telegram.rifiuta = "sendMessage"
+    assert not notifiche.segnala(macbook(1), MACBOOK, {})
+
+
+def test_sezioni_di_telegram(telegram):
+    [_, _, _, ricerca] = crea_ricerche([nuova_ricerca()])
+    argomenti = {}
+
+    def giro(annuncio):
+        notifiche.apri_argomenti([MACBOOK, ricerca], argomenti)
+        assert notifiche.segnala(annuncio, ricerca, argomenti)
+        return telegram.messaggi[-1][:2]
+
+    assert giro(macbook(1)) == ("TELEGRAM_CHAT_ID_ARGOMENTI", 1)
+    assert giro(replace(macbook(1), fonte="Subito")) == ("TELEGRAM_CHAT_ID_ARGOMENTI", 1)
+    assert telegram.sezioni == {1: "Mac qualsiasi"}
+
+    telegram.sezioni.clear()         # eliminata a mano: l'avviso non si perde e la sezione si ricrea
+    assert giro(macbook(1)) == ("TELEGRAM_CHAT_ID_ARGOMENTI", None)
+    assert giro(macbook(1)) == ("TELEGRAM_CHAT_ID_ARGOMENTI", 2)
+
+
+def test_sezione_non_creabile_o_gruppo_mancante(telegram, monkeypatch):
+    [_, _, _, ricerca] = crea_ricerche([nuova_ricerca()])
+    telegram.rifiuta = "createForumTopic"
+    argomenti = {}
+    notifiche.apri_argomenti([ricerca], argomenti)
+    assert notifiche.segnala(macbook(1), ricerca, argomenti)
+    monkeypatch.delenv("TELEGRAM_CHAT_ID_ARGOMENTI")
+    assert notifiche.segnala(macbook(1), ricerca, {ricerca.nome: 10})
+    assert [messaggio[:2] for messaggio in telegram.messaggi] == [
+        ("TELEGRAM_CHAT_ID_ARGOMENTI", None), ("TELEGRAM_CHAT_ID", None)]

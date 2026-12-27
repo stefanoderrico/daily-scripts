@@ -1,7 +1,8 @@
 # Monitor annunci
 
 Controlla ogni 2 minuti Vinted, Subito ed eBay e avvisa su Telegram quando compare un annuncio
-interessante (o quando ne cala il prezzo). Cerca MacBook Pro 16", iPad Pro 11" M4/M5 e PS5 Pro.
+interessante (o quando ne cala il prezzo). Cerca MacBook Pro 16", iPad Pro 11" M4/M5, PS5 Pro e quello che
+si aggiunge dalla pagina web.
 
 ## Come funziona
 
@@ -21,7 +22,7 @@ cerca → già visto? → filtri su titolo e prezzo → scarica la descrizione �
 | File | Contenuto |
 |---|---|
 | `monitor/ricerche.py` | **che cosa cercare**: testi e filtri di ogni ricerca |
-| `monitor/parametri.py` | prezzi, venditori e parole che si cambiano dalla pagina web |
+| `monitor/parametri.py` | prezzi, venditori, siti e parole che si cambiano dalla pagina web |
 | `monitor/schemi_truffa.py` | parole e frasi che indicano una truffa |
 | `monitor/filtri.py` | i tipi di filtro disponibili |
 | `monitor/fonti.py` | lettura di Vinted, Subito ed eBay |
@@ -31,16 +32,20 @@ cerca → già visto? → filtri su titolo e prezzo → scarica la descrizione �
 | `monitor/notifiche.py`, `monitor/traduzione.py` | Telegram e Google Translate |
 | `pagina/` | la pagina web, in Vue |
 
-- **Cambiare un prezzo, una parola o spegnere una ricerca:** dalla pagina web. I valori in `ricerche.py` sono
+- **Cambiare un prezzo, scegliere i siti o spegnere una ricerca:** dalla pagina web. I valori in `ricerche.py` sono
   solo quelli di partenza.
-- **Vedere o spegnere un filtro:** dalla pagina web, che elenca le regole di ogni ricerca.
+- **Creare o eliminare una ricerca:** dalla pagina web. Usa le `REGOLE_GENERICHE` di `ricerche.py`, adatte a
+  qualsiasi prodotto. Al primo giro gli annunci già online vengono memorizzati senza avvisi.
+- **Vedere, spegnere o eliminare un filtro:** dalla pagina web, che elenca le regole di ogni ricerca. Quelle
+  eliminate restano nel codice e si possono ripristinare.
+- **Chiedere parole obbligatorie:** dalla pagina web. Fra parole alternative ne basta una; se le richieste sono
+  più di una devono valere tutte.
 - **Escludere parole:** dalla pagina web, nel titolo, nella descrizione o in entrambi. Più parole si combinano
   con "insieme" (tutte presenti) o "una dopo l'altra" (in ordine e vicine); le esclusioni sono in OR tra loro.
 - **Cambiare o aggiungere un filtro:** si modifica una `Regola` in `ricerche.py`, poi `python -m monitor --regole`
   aggiorna l'elenco mostrato dalla pagina.
-- **Aggiungere una ricerca:** si crea un'altra `Ricerca` e la si aggiunge a `RICERCHE`. Al primo giro
-  gli annunci già online vengono memorizzati senza avvisi. Per vederla nella pagina si aggiunge una riga alla
-  tabella `parametri`, con lo stesso nome.
+- **Aggiungere una ricerca con filtri su misura:** si crea un'altra `Ricerca` e la si aggiunge a `RICERCHE`. Per
+  vederla nella pagina si aggiunge una riga alla tabella `parametri`, con lo stesso nome.
 - **Aggiungere un sito:** si scrive una sottoclasse di `Fonte` e la si aggiunge a `fonti_attive()`.
 
 ## I dati
@@ -60,6 +65,15 @@ La tabella e i permessi sono in `supabase.sql`: tutti possono leggere, solo il p
 monitor usa i valori di `ricerche.py`. Se Supabase non risponde usa gli ultimi ricevuti, salvati nel ramo `dati`.
 
 Per provarla: `cd pagina && npm install && npm run dev`. A ogni modifica su `main` si pubblica da sola.
+
+## Dove arrivano gli avvisi
+
+Le ricerche scritte in `ricerche.py` hanno ognuna il suo gruppo Telegram; gli annunci di Subito ne hanno uno
+in comune. Quelle create dalla pagina usano un solo gruppo con gli argomenti attivi (secret
+`TELEGRAM_CHAT_ID_ARGOMENTI`): il bot, che deve essere amministratore con il permesso di gestire gli argomenti,
+crea una sezione per ogni ricerca. Se il gruppo non è configurato gli avvisi vanno alla chat principale.
+
+Su eBay, che accetta 5000 richieste al giorno, le ricerche create dalla pagina si alternano: una per giro.
 
 ## Uso in locale
 

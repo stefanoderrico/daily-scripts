@@ -4,17 +4,20 @@ Ogni Ricerca ha i testi da cercare, i parametri regolabili dalla pagina web (qui
 di partenza, vedi parametri.py) e un elenco di regole. Una regola è un gruppo di filtri (vedi
 filtri.py) con un nome e una spiegazione: la pagina web le mostra e permette di spegnerle una per una.
 
+Le ricerche create dalla pagina non stanno qui ma nella tabella dei parametri, e usano REGOLE_GENERICHE.
+
 Dopo aver aggiunto o cambiato una regola: python -m monitor --regole, che aggiorna l'elenco della pagina.
 """
 
-from dataclasses import dataclass
+from collections.abc import Iterable
+from dataclasses import dataclass, replace
 from itertools import chain
 
 from .annuncio import Annuncio
 from .filtri import (RAM_OLTRE_32, Filtro, accessorio_per, anti_truffa, chip_ammesso, cita,
                      descrizione_esclude, descrizione_non_gonfiata, esclude, esclude_combinazione, primo_motivo,
-                     richiede, solo_su, sopra_prezzo_cita, venditore_affidabile)
-from .parametri import Parametri
+                     richiede, richiede_una, solo_su, sopra_prezzo_cita, venditore_affidabile)
+from .parametri import Parametri, interpreta
 from .schemi_truffa import (ANTI_TRUFFA_BASE, ANTI_TRUFFA_COMPLETO, ANTI_TRUFFA_PS5_VINTED, CONCORSI,
                             LINGUE_OK, TITOLO_VENDE_LA_FOTO, VENDE_LA_FOTO)
 
@@ -34,13 +37,17 @@ class Regola:
 @dataclass(frozen=True)
 class Ricerca:
     nome: str                            # compare negli avvisi e nella memoria: non cambiarlo
-    chat: str                            # variabile d'ambiente con il gruppo Telegram
+    chat: str | None                     # variabile d'ambiente con il gruppo Telegram; None se creata dalla pagina
     testi: tuple[str, ...]               # si cercano uno alla volta, con gli stessi filtri
     parametri: Parametri                 # quelli che si cambiano dalla pagina web
     regole: tuple[Regola, ...]           # si applicano in ordine
     categoria_subito: str                # ultima parte dell'indirizzo della categoria
     categoria_vinted: int | None = None
     testi_vinted: tuple[str, ...] = ()   # se diversi da testi
+
+    @property
+    def creata_dalla_pagina(self) -> bool:
+        return self.chat is None
 
     def testi_per(self, fonte: str) -> tuple[str, ...]:
         return self.testi_vinted if fonte == "Vinted" and self.testi_vinted else self.testi
@@ -50,25 +57,44 @@ class Ricerca:
         return minimo_vinted if fonte == "Vinted" and minimo_vinted is not None else self.parametri.prezzo_min
 
     def regole_attive(self) -> list[Regola]:
-        return [regola for regola in self.regole if regola.id not in self.parametri.regole_spente]
+        ignorate = {*self.parametri.regole_spente, *self.parametri.regole_eliminate}
+        return [regola for regola in self.regole if regola.id not in ignorate]
 
-    def _esclusioni(self, *dove: str) -> list[Filtro]:
-        return [esclude_combinazione(esclusione) for esclusione in self.parametri.esclusioni if esclusione.dove in dove]
+    def _aggiunti(self, *dove: str) -> list[Filtro]:
+        """I filtri aggiunti dalla pagina web che controllano uno di questi campi."""
+        return [*(richiede_una(requisito) for requisito in self.parametri.requisiti if requisito.dove in dove),
+                *(esclude_combinazione(esclusione) for esclusione in self.parametri.esclusioni
+                  if esclusione.dove in dove)]
 
     def motivo_titolo(self, annuncio: Annuncio) -> str | None:
         """Perché titolo o prezzo non vanno bene, oppure None."""
         if not self.minimo_su(annuncio.fonte) <= annuncio.prezzo <= self.parametri.prezzo_max:
             return "prezzo fuori dai limiti"
         filtri = chain.from_iterable(regola.titolo for regola in self.regole_attive())
-        return primo_motivo((*filtri, *self._esclusioni("titolo")), annuncio)
+        return primo_motivo((*filtri, *self._aggiunti("titolo")), annuncio)
 
     def motivo_descrizione(self, annuncio: Annuncio) -> str | None:
         """Perché descrizione o venditore non vanno bene, oppure None."""
         venditore = venditore_affidabile(self.parametri.recensioni_vinted, self.parametri.stelle_vinted)
         # il venditore viene prima perché è un controllo immediato, mentre altri filtri traducono il testo
         filtri = chain.from_iterable(regola.descrizione for regola in self.regole_attive())
-        return primo_motivo((solo_su("Vinted", venditore), *self._esclusioni("descrizione", "ovunque"), *filtri),
+        return primo_motivo((solo_su("Vinted", venditore), *self._aggiunti("descrizione", "ovunque"), *filtri),
                             annuncio)
+
+    def chiave(self, annuncio: Annuncio) -> int | str:
+        """Come si ricorda un annuncio già visto.
+
+        Una ricerca creata dalla pagina ha una memoria tutta sua: se ne incontra uno già esaminato (e magari
+        scartato) da un'altra ricerca, deve valutarlo con i propri filtri.
+        """
+        return f"{self.nome}:{annuncio.id}" if self.creata_dalla_pagina else annuncio.id
+
+    def segnaposto(self, fonte: str, testo: str) -> str:
+        """Come si ricorda che questo testo è già stato cercato almeno una volta su questa fonte."""
+        inizio = f"#init:{self.nome}:{fonte}"
+        if self.creata_dalla_pagina:   # testo e categoria si possono cambiare: in quel caso si riparte da capo
+            return f"{inizio}:{testo}:{self.categoria_subito}:{self.categoria_vinted}"
+        return inizio if testo == self.testi_per(fonte)[0] else f"{inizio}:{testo}"
 
 
 # ── Pezzi usati da più ricerche ──
@@ -84,6 +110,53 @@ CERCA_INVECE_DI_VENDERE = Regola(
     dove=TITOLO,
     titolo=(esclude(r"\bcerco\b", r"\bcompro\b"),),
 )
+
+SCATOLE_VUOTE = Regola(
+    id="scatola",
+    nome="Niente scatole vuote",
+    spiegazione="Scarta “solo scatola”, “scatola vuota” e simili.",
+    dove=TITOLO,
+    titolo=(esclude(r"\b(solo\s+scatola|scatola\s+vuota|box\s+vuot[oa])\b"),),
+)
+
+GUASTI = Regola(
+    id="guaste",
+    nome="Niente prodotti guasti",
+    spiegazione="Scarta “per pezzi”, “non funzionante”, “guasto”, “rotto” e “difettoso”.",
+    dove=TITOLO,
+    titolo=(esclude(r"\b(per\s+(pezzi|ricambi)|non\s+funzionante|guast[oa]|rott[oa]|difettos[oa])\b"),),
+)
+
+DESCRIZIONI_GONFIATE = Regola(
+    id="descrizione_gonfiata",
+    nome="Niente descrizioni sospette",
+    spiegazione="Su Vinted scarta le descrizioni con più di 15 hashtag o più di 2000 caratteri.",
+    dove=("Descrizione",),
+    descrizione=(solo_su("Vinted", descrizione_non_gonfiata(max_hashtag=15, max_caratteri=2000)),),
+)
+
+
+def niente_truffe(solo_vinted: Iterable[str] = ()) -> Regola:
+    """La regola contro le truffe; solo_vinted contiene altri schemi per un prodotto, validi solo lì."""
+    def filtro(fonte: str, schemi: list[str]) -> Filtro:
+        return solo_su(fonte, anti_truffa(schemi, schemi_descrizione=VENDE_LA_FOTO, lingue_ammesse=LINGUE_OK))
+
+    return Regola(
+        id="truffe",
+        nome="Niente truffe",
+        spiegazione="Scarta chi vende solo la foto, chiede bonifici o contatti privati, propone concorsi o "
+                    "scrive in lingue insolite. Legge anche la traduzione. Meglio lasciarlo acceso.",
+        dove=("Titolo", "Descrizione"),
+        descrizione=(
+            filtro("Vinted", [*ANTI_TRUFFA_COMPLETO, *CONCORSI, *solo_vinted]),
+            filtro("eBay", ANTI_TRUFFA_COMPLETO),
+            filtro("Subito", ANTI_TRUFFA_BASE),   # qui accordarsi in privato è normale
+        ),
+    )
+
+
+# Vanno bene per qualsiasi prodotto: sono quelle delle ricerche create dalla pagina.
+REGOLE_GENERICHE = (CERCA_INVECE_DI_VENDERE, SCATOLE_VUOTE, GUASTI, DESCRIZIONI_GONFIATE, niente_truffe())
 
 # I venditori scrivono le misure in molti modi: 14", 14 pollici, 14 pouces, "schermo: 14"…
 POLLICI = r"\s*(\"|”|″|′′|''|pollici|pollic|inch|po\b|pouces?|zoll|pulgadas?|polegadas?)"
@@ -244,10 +317,6 @@ PS5_ACCESSORI = [
 ]
 
 
-def _anti_truffa_ps5(schemi: list[str]) -> Filtro:
-    return anti_truffa(schemi, schemi_descrizione=VENDE_LA_FOTO, lingue_ammesse=LINGUE_OK)
-
-
 PS5 = Ricerca(
     nome="PS5 Pro",
     chat="TELEGRAM_CHAT_ID_PS5",
@@ -277,20 +346,8 @@ PS5 = Ricerca(
             dove=TITOLO,
             titolo=(esclude(r"\bps\s*4\b", r"play\s*station\s*4", r"\bslim\b", r"\bportal\b", r"\bvr\s*2?\b"),),
         ),
-        Regola(
-            id="scatola",
-            nome="Niente scatole vuote",
-            spiegazione="Scarta “solo scatola”, “scatola vuota” e simili.",
-            dove=TITOLO,
-            titolo=(esclude(r"\b(solo\s+scatola|scatola\s+vuota|box\s+vuot[oa])\b"),),
-        ),
-        Regola(
-            id="guaste",
-            nome="Niente console guaste",
-            spiegazione="Scarta “per pezzi”, “non funzionante”, “guasta”, “rotta” e “difettosa”.",
-            dove=TITOLO,
-            titolo=(esclude(r"\b(per\s+(pezzi|ricambi)|non\s+funzionante|guast[oa]|rott[oa]|difettos[oa])\b"),),
-        ),
+        SCATOLE_VUOTE,
+        GUASTI,
         Regola(
             id="accessori",
             nome="Niente accessori da soli",
@@ -309,32 +366,27 @@ PS5 = Ricerca(
             dove=TITOLO,
             titolo=(solo_su("Vinted", esclude(*TITOLO_VENDE_LA_FOTO)),),
         ),
-        Regola(
-            id="descrizione_gonfiata",
-            nome="Niente descrizioni sospette",
-            spiegazione="Su Vinted scarta le descrizioni con più di 15 hashtag o più di 2000 caratteri.",
-            dove=("Descrizione",),
-            descrizione=(solo_su("Vinted", descrizione_non_gonfiata(max_hashtag=15, max_caratteri=2000)),),
-        ),
-        Regola(
-            id="truffe",
-            nome="Niente truffe",
-            spiegazione="Scarta chi vende solo la foto, chiede bonifici o contatti privati, propone concorsi o "
-                        "scrive in lingue insolite. Legge anche la traduzione. Meglio lasciarlo acceso.",
-            dove=("Titolo", "Descrizione"),
-            descrizione=(
-                solo_su("Vinted", _anti_truffa_ps5(ANTI_TRUFFA_COMPLETO + CONCORSI + ANTI_TRUFFA_PS5_VINTED)),
-                solo_su("eBay", _anti_truffa_ps5(ANTI_TRUFFA_COMPLETO)),
-                solo_su("Subito", _anti_truffa_ps5(ANTI_TRUFFA_BASE)),   # qui accordarsi in privato è normale
-            ),
-        ),
+        DESCRIZIONI_GONFIATE,
+        niente_truffe(solo_vinted=ANTI_TRUFFA_PS5_VINTED),
     ),
 )
 
 RICERCHE = (MACBOOK, IPAD, PS5)
 
 
+def crea_ricerche(righe: list[dict]) -> list[Ricerca]:
+    """Le ricerche qui sopra con i parametri della tabella, più quelle create dalla pagina web."""
+    parametri = interpreta(righe)
+    fisse = [replace(ricerca, parametri=parametri.get(ricerca.nome, ricerca.parametri)) for ricerca in RICERCHE]
+    nuove = [Ricerca(nome=riga["ricerca"], chat=None, testi=tuple(riga["testi"]), parametri=parametri[riga["ricerca"]],
+                     regole=REGOLE_GENERICHE, categoria_subito=riga["categoria_subito"],
+                     categoria_vinted=riga["categoria_vinted"])
+             for riga in righe if riga.get("testi")]
+    return fisse + nuove
+
+
 def elenco_regole() -> dict[str, list[dict]]:
-    """Le regole di ogni ricerca, come le mostra la pagina web."""
-    return {ricerca.nome: [{"id": regola.id, "nome": regola.nome, "spiegazione": regola.spiegazione,
-                            "dove": list(regola.dove)} for regola in ricerca.regole] for ricerca in RICERCHE}
+    """Le regole di ogni ricerca, come le mostra la pagina web; sotto "*" quelle delle ricerche create lì."""
+    regole = {ricerca.nome: ricerca.regole for ricerca in RICERCHE} | {"*": REGOLE_GENERICHE}
+    return {nome: [{"id": regola.id, "nome": regola.nome, "spiegazione": regola.spiegazione,
+                    "dove": list(regola.dove)} for regola in elenco] for nome, elenco in regole.items()}

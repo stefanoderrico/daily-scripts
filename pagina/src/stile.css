@@ -63,8 +63,7 @@ label { display: grid; gap: .25rem; color: var(--tenue); font-size: .9rem; }
   border-radius: 0 0 .75rem .75rem;
 }
 .azioni .errore { grid-column: 1 / -1; }
-
-input:not([type=checkbox], [type=radio]) {
+input:not([type=checkbox], [type=radio]), select {
   width: 100%;
   min-height: 2.75rem;
   padding: 0 .75rem;
@@ -97,12 +96,15 @@ button { font: inherit; cursor: pointer; min-height: 2.75rem; border: 0; border-
 button:disabled { opacity: .6; cursor: default; }
 .principale { background: var(--accento); color: var(--su-accento); font-weight: 600; }
 .testuale { background: none; color: var(--accento); padding: 0 .5rem; }
-
+.elenco li > .testuale, section > .testuale { justify-self: start; padding-left: 0; }
+.pericolo { --accento: var(--errore); }
 
 .secondario { background: none; color: var(--accento); border: 1px solid var(--accento); font-weight: 600; }
 
 .etichette { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .15rem; }
 .etichetta { justify-self: start; width: fit-content; padding: 0 .5rem; border: 1px solid var(--bordo); border-radius: 1rem; color: var(--tenue); font-size: .8rem; }
+
+summary { min-height: 2.75rem; align-content: center; color: var(--tenue); cursor: pointer; }
 
 .nuova { display: grid; gap: .75rem; padding: .75rem; border: 1px solid var(--bordo); border-radius: .5rem; }
 .nuova > .testuale { justify-self: start; padding: 0; }
