@@ -14,19 +14,17 @@ const id = useId() // distingue i campi delle varie schede
 
 const daRinominare = ref(null) // la posizione nell'elenco, oppure null
 
-// La condizione che si sta scrivendo. Ogni passo è un campo di testo, con le alternative separate da virgole;
-// di solito ce n'è uno solo.
+// La condizione che si sta scrivendo. Ogni passo è un campo, con le alternative già confermate (le etichette) e
+// il testo che si sta ancora scrivendo; di solito ce n'è uno solo.
+const campoVuoto = () => ({ parole: [], testo: '' })
 const nome = ref('')
-const blocchi = ref([['']])
+const blocchi = ref([[campoVuoto()]])
 const dove = ref('titolo')
-const unCampoSolo = computed(() => blocchi.value.flat().length === 1)
+const campi = computed(() => blocchi.value.flat())
+const niente = computed(() => campi.value.every(({ parole, testo }) => !parole.length && !testo.trim()))
 const inSequenza = computed(() => blocchi.value.some((passi) => passi.length > 1))
 
-// La virgola fra due cifre non separa: "16,2" è una parola sola.
-const alternative = (testo) =>
-  testo.split(/(?<!\d),|,(?!\d)/).map((p) => p.trim().replace(/\s+/g, ' ').toLowerCase()).filter(Boolean)
 const senzaVuoti = (elenco) => elenco.filter((voce) => voce.length)
-const scritti = computed(() => senzaVuoti(blocchi.value.map((passi) => senzaVuoti(passi.map(alternative)))))
 
 // I filtri salvati prima che esistessero i blocchi hanno un solo elenco di parole (vedi monitor/parametri.py).
 function blocchiDi({ blocchi, parole, in_ordine }) {
@@ -39,13 +37,30 @@ const descriviBlocco = (passi) =>
   passi.map((parole) => parole.map((parola) => `“${parola}”`).join(' o ')).join(' seguito da ')
 const descrivi = (condizione) => blocchiDi(condizione).map(descriviBlocco).join(' e ')
 
+// Il testo scritto in un campo diventa un'etichetta.
+function conferma(campo) {
+  const parola = campo.testo.trim().replace(/\s+/g, ' ').toLowerCase()
+  if (parola && !campo.parole.includes(parola)) campo.parole.push(parola)
+  campo.testo = ''
+}
+
+// Invio conferma la parola. Se il campo è vuoto aggiunge il filtro, come negli altri campi.
+function invio(evento, campo) {
+  if (!campo.testo.trim()) return
+  evento.preventDefault()
+  evento.stopPropagation()
+  conferma(campo)
+}
+
 function aggiungi() {
-  if (!scritti.value.length) return
-  const nuova = { nome: nome.value.trim(), dove: dove.value, blocchi: scritti.value }
+  if (niente.value) return
+  campi.value.forEach(conferma) // così l'ultima parola non si perde, anche senza Invio
+  const scritti = senzaVuoti(blocchi.value.map((passi) => senzaVuoti(passi.map(({ parole }) => parole))))
+  const nuova = { nome: nome.value.trim(), dove: dove.value, blocchi: scritti }
   const uguale = (altra) => altra.dove === nuova.dove && descrivi(altra) === descrivi(nuova)
   if (!condizioni.value.some(uguale)) condizioni.value = [...condizioni.value, nuova]
   nome.value = ''
-  blocchi.value = [['']]
+  blocchi.value = [[campoVuoto()]]
 }
 
 function rinomina(indice, nuovoNome) {
@@ -54,7 +69,8 @@ function rinomina(indice, nuovoNome) {
 }
 
 async function aggiungiPasso(blocco) {
-  blocchi.value[blocco].push('')
+  campi.value.forEach(conferma)
+  blocchi.value[blocco].push(campoVuoto())
   await nextTick()
   document.getElementById(`${id}-${blocco}-${blocchi.value[blocco].length - 1}`).focus()
 }
@@ -103,12 +119,20 @@ function togliPasso(blocco, passo) {
     <template v-for="(passi, blocco) in blocchi" :key="blocco">
       <span v-if="blocco" class="nota">e anche</span>
       <div class="blocco">
-        <template v-for="(_, passo) in passi" :key="passo">
+        <template v-for="(campo, passo) in passi" :key="passo">
           <span v-if="passo" class="nota">seguito da</span>
           <div class="campo">
-            <input :id="`${id}-${blocco}-${passo}`" v-model="passi[passo]" type="text" enterkeyhint="done"
-                   autocapitalize="none" maxlength="200" aria-label="Parola o frase" placeholder="Parola o frase">
-            <button v-if="!unCampoSolo" type="button" class="testuale" :aria-label="`Togli ${passi[passo] || 'il campo vuoto'}`"
+            <div class="parole">
+              <button v-for="(parola, indice) in campo.parole" :key="parola" type="button"
+                      :aria-label="`Togli la parola ${parola}`" @click="campo.parole.splice(indice, 1)">
+                {{ parola }} <span aria-hidden="true">✕</span>
+              </button>
+              <input :id="`${id}-${blocco}-${passo}`" v-model="campo.testo" type="text" enterkeyhint="enter"
+                     autocapitalize="none" maxlength="60" aria-label="Parola o frase"
+                     :placeholder="campo.parole.length ? 'oppure…' : 'Parola o frase'"
+                     @keydown.enter="invio($event, campo)">
+            </div>
+            <button v-if="campi.length > 1" type="button" class="testuale" :aria-label="`Togli il campo ${campo.parole.join(', ') || campo.testo || 'vuoto'}`"
                     @click="togliPasso(blocco, passo)">Togli</button>
           </div>
         </template>
@@ -117,7 +141,7 @@ function togliPasso(blocco, passo) {
     </template>
     <button type="button" class="testuale" @click="aggiungiBlocco">+ E anche, in un punto qualsiasi…</button>
     <p class="nota">
-      Separa con una virgola le alternative: “rotto, guasto” trova l’uno o l’altro.
+      Per dare più alternative premi Invio dopo ogni parola: basta che ne compaia una.
       <template v-if="inSequenza">“Seguito da” vale nella stessa frase, con al massimo 3 parole in mezzo.</template>
     </p>
 
@@ -133,6 +157,6 @@ function togliPasso(blocco, passo) {
     <label>Nome (facoltativo)
       <input v-model="nome" type="text" enterkeyhint="done" maxlength="60" placeholder="Per riconoscerlo nell’elenco">
     </label>
-    <button type="button" class="secondario" :disabled="!scritti.length" @click="aggiungi">Aggiungi</button>
+    <button type="button" class="secondario" :disabled="niente" @click="aggiungi">Aggiungi</button>
   </div>
 </template>
