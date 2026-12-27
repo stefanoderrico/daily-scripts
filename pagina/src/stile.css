@@ -123,6 +123,8 @@ summary { min-height: 2.75rem; align-content: center; color: var(--tenue); curso
 
 .nuova { display: grid; gap: .75rem; padding: .75rem; border: 1px solid var(--bordo); border-radius: .5rem; }
 .nuova > .testuale, .blocco > .testuale { justify-self: start; padding: 0; }
+.nuova.in-elenco { margin: .75rem 0; }
+.conclusione { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: .75rem; }
 .blocco { display: grid; gap: .5rem; }
 .blocco:not(:only-of-type) { padding-left: .75rem; border-left: 3px solid var(--accento); } /* solo se sono più di uno */
 legend { margin-bottom: .4rem; color: var(--tenue); font-size: .9rem; }
