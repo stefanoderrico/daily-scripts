@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, ref, useId } from 'vue'
+import { computed, nextTick, onMounted, ref, useId } from 'vue'
 import { LUOGHI, blocchiDi, uguali } from './condizioni.js'
 
 // Il modulo per scrivere una condizione nuova o, se riceve "iniziale", per modificarne una.
@@ -43,15 +43,16 @@ function fine() {
   const { iniziale } = props
   if (iniziale && uguali(iniziale, scritta) && (iniziale.nome ?? '') === scritta.nome) return emit('annullata')
   emit('scritta', scritta)
-  nome.value = ''
-  blocchi.value = [[campoCon([])]]
 }
+
+const vaiAl = (blocco, passo) => document.getElementById(`${id}-${blocco}-${passo}`).focus()
+onMounted(() => props.iniziale || vaiAl(0, 0))
 
 async function aggiungiPasso(blocco) {
   campi.value.forEach(conferma)
   blocchi.value[blocco].push(campoCon([]))
   await nextTick()
-  document.getElementById(`${id}-${blocco}-${blocchi.value[blocco].length - 1}`).focus()
+  vaiAl(blocco, blocchi.value[blocco].length - 1)
 }
 
 function aggiungiBlocco() {
@@ -70,7 +71,7 @@ function togliPasso(blocco, passo) {
   <div class="nuova" @keydown.enter.prevent="$event.target.matches('button') ? $event.target.click() : fine()">
     <template v-for="(passi, blocco) in blocchi" :key="blocco">
       <span v-if="blocco" class="nota">e anche</span>
-      <div class="blocco">
+      <div class="blocco" :class="{ unito: blocchi.length > 1 }">
         <template v-for="(campo, passo) in passi" :key="passo">
           <span v-if="passo" class="nota">seguito da</span>
           <div class="campo">
@@ -111,7 +112,7 @@ function togliPasso(blocco, passo) {
       <input v-model="nome" type="text" enterkeyhint="done" maxlength="60" placeholder="Per riconoscerlo nell’elenco">
     </label>
     <div class="conclusione">
-      <button v-if="iniziale" type="button" class="testuale" @click="emit('annullata')">Annulla</button>
+      <button type="button" class="testuale" @click="emit('annullata')">Annulla</button>
       <button type="button" class="secondario" :disabled="niente" @click="fine">
         {{ iniziale ? 'Conferma' : 'Aggiungi' }}
       </button>

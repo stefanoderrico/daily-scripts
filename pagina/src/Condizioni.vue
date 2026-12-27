@@ -8,10 +8,12 @@ import { LUOGHI, blocchiDi, descrivi, descriviBlocco, uguali } from './condizion
 defineProps({ tipo: { type: String, required: true } })
 const condizioni = defineModel({ type: Array, required: true })
 
+const staAggiungendo = ref(false)
 const inModifica = ref(null) // la condizione aperta nel modulo, oppure null
 
 function aggiungi(nuova) {
   if (!condizioni.value.some((altra) => uguali(altra, nuova))) condizioni.value = [...condizioni.value, nuova]
+  staAggiungendo.value = false
 }
 
 function modifica(nuova) {
@@ -46,5 +48,6 @@ function modifica(nuova) {
       </template>
     </li>
   </ul>
-  <ModuloCondizione @scritta="aggiungi" />
+  <ModuloCondizione v-if="staAggiungendo" @scritta="aggiungi" @annullata="staAggiungendo = false" />
+  <button v-else type="button" class="testuale" @click="staAggiungendo = true">+ Aggiungi un filtro</button>
 </template>
