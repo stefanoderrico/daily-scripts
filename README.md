@@ -34,6 +34,8 @@ cerca → già visto? → filtri su titolo e prezzo → scarica la descrizione �
 - **Cambiare un prezzo, una parola o spegnere una ricerca:** dalla pagina web. I valori in `ricerche.py` sono
   solo quelli di partenza.
 - **Vedere o spegnere un filtro:** dalla pagina web, che elenca le regole di ogni ricerca.
+- **Escludere parole:** dalla pagina web, nel titolo, nella descrizione o in entrambi. Più parole si combinano
+  con "insieme" (tutte presenti) o "una dopo l'altra" (in ordine e vicine); le esclusioni sono in OR tra loro.
 - **Cambiare o aggiungere un filtro:** si modifica una `Regola` in `ricerche.py`, poi `python -m monitor --regole`
   aggiorna l'elenco mostrato dalla pagina.
 - **Aggiungere una ricerca:** si crea un'altra `Ricerca` e la si aggiunge a `RICERCHE`. Al primo giro

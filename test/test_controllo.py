@@ -116,7 +116,7 @@ def pagina(monkeypatch):
     """La riga dei MacBook su Supabase. Mettere pagina["guasto"] = True per simulare un errore."""
     riga = {"ricerca": MACBOOK.nome, "posizione": 1, "proprietario": "x", "guasto": False,
             "attiva": True, "prezzo_min": 250, "prezzo_max": 1750, "prezzo_min_vinted": None,
-            "recensioni_vinted": 0, "stelle_vinted": 0, "parole_escluse": [], "regole_spente": []}
+            "recensioni_vinted": 0, "stelle_vinted": 0, "esclusioni": [], "regole_spente": []}
 
     def scarica():
         if riga["guasto"]:
@@ -148,6 +148,16 @@ def test_parametri_non_validi_non_vengono_memorizzati(giro, avvisi, pagina):
     pagina["guasto"] = True
     giro(macbook(3))
     assert avvisi == [(2, None), (3, None)]
+
+
+@pytest.mark.parametrize("esclusione", [
+    {"dove": "titolo", "parole": [""], "in_ordine": False},      # scarterebbe tutto
+    {"dove": "prezzo", "parole": ["x"], "in_ordine": False},
+])
+def test_esclusione_non_valida(giro, avvisi, pagina, esclusione):
+    pagina["esclusioni"] = [esclusione]
+    giro(macbook(2))
+    assert avvisi == [(2, None)]
 
 
 def test_ricerca_spenta_e_riaccesa(giro, avvisi, pagina):

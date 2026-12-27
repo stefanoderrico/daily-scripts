@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue'
-import ParoleEscluse from './ParoleEscluse.vue'
+import Esclusioni from './Esclusioni.vue'
 import regoleDiOgniRicerca from './regole.json' // generato da "python -m monitor --regole"
 import { supabase } from './supabase.js'
 
@@ -9,7 +9,7 @@ const regole = regoleDiOgniRicerca[props.ricerca.ricerca] ?? []
 
 // Solo questi campi si possono cambiare: gli altri il database li rifiuta.
 const CAMPI = ['attiva', 'prezzo_min', 'prezzo_max', 'prezzo_min_vinted', 'recensioni_vinted', 'stelle_vinted',
-  'parole_escluse', 'regole_spente']
+  'esclusioni', 'regole_spente']
 const copia = (riga) => Object.fromEntries(CAMPI.map((campo) => [campo, riga[campo]]))
 
 const salvati = ref(copia(props.ricerca))
@@ -22,9 +22,11 @@ const inCorso = ref(false)
 
 const riassunto = computed(() => {
   if (!valori.value.attiva) return 'Spenta, nessun avviso'
+  const { prezzo_min, prezzo_max, esclusioni } = valori.value
   const accese = regole.filter(({ id }) => !valori.value.regole_spente.includes(id)).length
   const filtri = accese === regole.length ? `${accese} filtri accesi` : `${accese} filtri accesi su ${regole.length}`
-  return `${valori.value.prezzo_min}–${valori.value.prezzo_max} € · ${filtri}`
+  const mie = esclusioni.length ? ` · ${esclusioni.length} tue` : ''
+  return `${prezzo_min}–${prezzo_max} € · ${filtri}${mie}`
 })
 
 async function salva() {
@@ -107,12 +109,13 @@ function cambiaRegola(id, accesa) {
 
       <section>
         <h3>Filtri</h3>
-        <ul class="regole">
+        <ul class="elenco">
           <li v-for="regola in regole" :key="regola.id">
-            <label class="regola">
+            <label class="riga">
               <span>
                 <strong>{{ regola.nome }}</strong>
                 <span class="nota">{{ regola.spiegazione }}</span>
+                <span class="etichetta">{{ regola.dove }}</span>
               </span>
               <input type="checkbox" role="switch" :checked="!valori.regole_spente.includes(regola.id)"
                      :aria-label="regola.nome" @change="cambiaRegola(regola.id, $event.target.checked)">
@@ -122,8 +125,8 @@ function cambiaRegola(id, accesa) {
       </section>
 
       <section>
-        <h3>Altre parole da escludere</h3>
-        <ParoleEscluse v-model="valori.parole_escluse" />
+        <h3>Le tue esclusioni</h3>
+        <Esclusioni v-model="valori.esclusioni" />
       </section>
     </div>
 

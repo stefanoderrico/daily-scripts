@@ -13,6 +13,7 @@ import re
 from collections.abc import Callable, Iterable
 
 from .annuncio import Annuncio
+from .parametri import Esclusione
 from .traduzione import traduci
 
 Filtro = Callable[[Annuncio], str | None]
@@ -47,11 +48,6 @@ def esclude(*schemi: str) -> Filtro:
         trovato = _cerca(schemi, annuncio.titolo_e_modello)
         return f"contiene '{trovato}'" if trovato else None
     return filtro
-
-
-def esclude_parole(parole: Iterable[str]) -> Filtro:
-    """Come esclude, ma con parole o frasi normali, cercate intere: "pro" non trova "protezione"."""
-    return esclude(*(rf"(?<!\w){re.escape(parola)}(?!\w)" for parola in parole))
 
 
 def accessorio_per(prodotto: str, accessori: list[str]) -> Filtro:
@@ -94,6 +90,35 @@ def sopra_prezzo_cita(prezzo: float, schemi: list[str]) -> Filtro:
             return f"sopra {prezzo:.0f} € senza le caratteristiche richieste"
         return None
     return filtro
+
+
+# Fino a 3 parole in mezzo, senza uscire dalla frase: "solo foto" si trova in "vendo solo la foto",
+# ma "vendo foto" non si trova in "vendo la console, foto reali".
+SPAZIO = r"[^\w.,;:!?\n]+"
+POCO_DOPO = rf"{SPAZIO}(?:\w+{SPAZIO}){{0,3}}"
+
+
+def esclude_combinazione(esclusione: Esclusione) -> Filtro:
+    """Il filtro per un'esclusione aggiunta dalla pagina web.
+
+    Le parole si cercano intere ("pro" non trova "protezione") e senza distinguere le maiuscole.
+    """
+    schemi = [_parola_intera(parola) for parola in esclusione.parole]
+    if esclusione.in_ordine:
+        schemi = [POCO_DOPO.join(schemi)]
+
+    def filtro(annuncio: Annuncio) -> str | None:
+        titolo, descrizione = annuncio.titolo_e_modello, annuncio.descrizione or ""
+        testo = {"titolo": titolo, "descrizione": descrizione, "ovunque": f"{titolo}\n{descrizione}"}[esclusione.dove]
+        if all(re.search(schema, testo, re.I) for schema in schemi):
+            return f"esclusione aggiunta: {' + '.join(esclusione.parole)}"
+        return None
+    return filtro
+
+
+def _parola_intera(parola: str) -> str:
+    schema = r"\s+".join(re.escape(pezzo) for pezzo in parola.replace("’", "'").split())
+    return rf"(?<!\w){schema}(?!\w)".replace("'", "['’]")   # la tastiera dell'iPhone scrive ’
 
 
 def descrizione_esclude(schemi: list[str], salvo: list[str]) -> Filtro:
