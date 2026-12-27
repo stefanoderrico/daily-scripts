@@ -20,7 +20,8 @@ cerca → già visto? → filtri su titolo e prezzo → scarica la descrizione �
 
 | File | Contenuto |
 |---|---|
-| `monitor/ricerche.py` | **che cosa cercare**: testi, prezzi e filtri di ogni ricerca |
+| `monitor/ricerche.py` | **che cosa cercare**: testi e filtri di ogni ricerca |
+| `monitor/parametri.py` | prezzi, venditori e parole che si cambiano dalla pagina web |
 | `monitor/schemi_truffa.py` | parole e frasi che indicano una truffa |
 | `monitor/filtri.py` | i tipi di filtro disponibili |
 | `monitor/fonti.py` | lettura di Vinted, Subito ed eBay |
@@ -28,10 +29,14 @@ cerca → già visto? → filtri su titolo e prezzo → scarica la descrizione �
 | `monitor/annuncio.py` | la struttura dati comune e la pulizia dei testi |
 | `monitor/stato.py` | la memoria degli annunci visti |
 | `monitor/notifiche.py`, `monitor/traduzione.py` | Telegram e Google Translate |
+| `pagina/` | la pagina web, in Vue |
 
-- **Cambiare un prezzo o una parola:** si modifica la ricerca in `ricerche.py`.
+- **Cambiare un prezzo, una parola o spegnere una ricerca:** dalla pagina web. I valori in `ricerche.py` sono
+  solo quelli di partenza.
+- **Cambiare un filtro:** si modifica la ricerca in `ricerche.py`.
 - **Aggiungere una ricerca:** si crea un'altra `Ricerca` e la si aggiunge a `RICERCHE`. Al primo giro
-  gli annunci già online vengono memorizzati senza avvisi.
+  gli annunci già online vengono memorizzati senza avvisi. Per vederla nella pagina si aggiunge una riga alla
+  tabella `parametri`, con lo stesso nome.
 - **Aggiungere un sito:** si scrive una sottoclasse di `Fonte` e la si aggiunge a `fonti_attive()`.
 
 ## I dati
@@ -39,6 +44,18 @@ cerca → già visto? → filtri su titolo e prezzo → scarica la descrizione �
 Annunci visti e prezzi stanno nel ramo `dati`, separati dal codice. A ogni giro il workflow sostituisce
 l'unico commit del ramo invece di aggiungerne uno, quindi non si accumula cronologia. Il programma li
 legge e li scrive solo attraverso la classe `Stato`: per passare a un database basta cambiare quella.
+
+## La pagina web
+
+```
+pagina (GitHub Pages) → tabella "parametri" (Supabase) → monitor, a ogni giro
+```
+
+La tabella e i permessi sono in `supabase.sql`: tutti possono leggere, solo il proprietario può modificare.
+`supabase.json` contiene l'indirizzo del progetto e la chiave pubblica, che non sono segreti; finché è vuoto il
+monitor usa i valori di `ricerche.py`. Se Supabase non risponde usa gli ultimi ricevuti, salvati nel ramo `dati`.
+
+Per provarla: `cd pagina && npm install && npm run dev`. A ogni modifica su `main` si pubblica da sola.
 
 ## Uso in locale
 
