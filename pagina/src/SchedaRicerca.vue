@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import categorie from './categorie.json'
 import Condizioni from './Condizioni.vue'
+import ModuloCondizione from './ModuloCondizione.vue'
 import regoleDiOgniRicerca from './regole.json' // generato da "python -m monitor --regole"
 import { supabase } from './supabase.js'
 
@@ -31,6 +32,7 @@ const salvati = ref(copia(props.ricerca ?? INIZIALI))
 const valori = ref(copia(salvati.value)) // quelli nel modulo, finché non si salva
 const modificata = computed(() => JSON.stringify(valori.value) !== JSON.stringify(salvati.value))
 const aperta = ref(nuova)
+const inModifica = ref('') // l'id della regola aperta nel modulo
 const daConfermare = ref(false) // l'eliminazione della ricerca
 const esito = ref('')
 const errore = ref('')
@@ -80,6 +82,7 @@ async function salva() {
 function annulla() {
   if (nuova) return emit('annullata')
   valori.value = copia(salvati.value)
+  inModifica.value = ''
   errore.value = ''
 }
 
@@ -103,6 +106,14 @@ function cambia(campo, tutte, voce, presente) {
   valori.value[campo] = tutte.filter((altra) => (altra === voce ? presente : valori.value[campo].includes(altra)))
 }
 const cambiaRegola = (campo, id, presente) => cambia(campo, regole.map((regola) => regola.id), id, presente)
+
+// Le regole stanno nel codice del monitor: quella modificata si aggiunge ai filtri dell'utente e l'originale
+// passa fra quelle eliminate, da cui si può ripristinare.
+function modificaRegola(id, condizione) {
+  valori.value.esclusioni.push(condizione)
+  cambiaRegola('regole_eliminate', id, true)
+  inModifica.value = ''
+}
 
 function ripristina(id) {
   cambiaRegola('regole_eliminate', id, false)
@@ -230,12 +241,21 @@ function ripristina(id) {
               <input type="checkbox" role="switch" :checked="!valori.regole_spente.includes(regola.id)"
                      :aria-label="regola.nome" @change="cambiaRegola('regole_spente', regola.id, !$event.target.checked)">
             </label>
-            <button type="button" class="testuale" :aria-label="`Elimina il filtro ${regola.nome}`"
-                    @click="cambiaRegola('regole_eliminate', regola.id, true)">Elimina</button>
+            <template v-if="regola.id === inModifica">
+              <p class="nota">Dopo la conferma lo trovi fra le parole da escludere.</p>
+              <ModuloCondizione :iniziale="regola.condizione" class="in-elenco"
+                                @scritta="modificaRegola(regola.id, $event)" @annullata="inModifica = ''" />
+            </template>
+            <template v-else>
+              <button v-if="regola.condizione" type="button" class="testuale"
+                      :aria-label="`Modifica il filtro ${regola.nome}`" @click="inModifica = regola.id">Modifica</button>
+              <button type="button" class="testuale" :aria-label="`Elimina il filtro ${regola.nome}`"
+                      @click="cambiaRegola('regole_eliminate', regola.id, true)">Elimina</button>
+            </template>
           </li>
         </ul>
         <details v-if="regoleEliminate.length">
-          <summary>Filtri eliminati ({{ regoleEliminate.length }})</summary>
+          <summary>Filtri eliminati o modificati ({{ regoleEliminate.length }})</summary>
           <ul class="elenco">
             <li v-for="regola in regoleEliminate" :key="regola.id" class="riga">
               <span>{{ regola.nome }}</span>

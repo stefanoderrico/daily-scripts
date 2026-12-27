@@ -99,9 +99,9 @@ POCO_DOPO = rf"{SPAZIO}(?:\w+{SPAZIO}){{0,3}}"
 
 
 def scarta_se(condizione: Condizione) -> Filtro:
-    """Il filtro per le parole da escludere aggiunte dalla pagina web."""
+    """Il filtro per una condizione da escludere: quelle della pagina web e le regole più semplici."""
     vale = _verifica(condizione)
-    return lambda annuncio: f"esclusione aggiunta: {condizione}" if vale(annuncio) else None
+    return lambda annuncio: f"contiene: {condizione}" if vale(annuncio) else None
 
 
 def scarta_se_non(condizione: Condizione) -> Filtro:
@@ -115,10 +115,16 @@ def _verifica(condizione: Condizione) -> Callable[[Annuncio], bool]:
     schemi = [POCO_DOPO.join(_una_di(passo) for passo in blocco) for blocco in condizione.blocchi]
 
     def vale(annuncio: Annuncio) -> bool:
-        titolo, descrizione = annuncio.titolo_e_modello, annuncio.descrizione or ""
-        testo = {"titolo": titolo, "descrizione": descrizione, "ovunque": f"{titolo}\n{descrizione}"}[condizione.dove]
+        testo = _testo_di(annuncio, condizione.dove)
         return all(re.search(schema, testo, re.I) for schema in schemi)
     return vale
+
+
+def _testo_di(annuncio: Annuncio, dove: str) -> str:
+    if dove == "titolo":
+        return annuncio.titolo_e_modello
+    descrizione = annuncio.descrizione or ""
+    return descrizione if dove == "descrizione" else f"{annuncio.titolo_e_modello}\n{descrizione}"
 
 
 def _una_di(parole: Iterable[str]) -> str:

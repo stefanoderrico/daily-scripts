@@ -10,14 +10,14 @@ Dopo aver aggiunto o cambiato una regola: python -m monitor --regole, che aggior
 """
 
 from collections.abc import Iterable
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
 from itertools import chain
 
 from .annuncio import Annuncio
 from .filtri import (RAM_OLTRE_32, Filtro, accessorio_per, anti_truffa, chip_ammesso, cita,
                      descrizione_esclude, descrizione_non_gonfiata, esclude, primo_motivo, richiede,
                      scarta_se, scarta_se_non, solo_su, sopra_prezzo_cita, venditore_affidabile)
-from .parametri import FONTI, Parametri, interpreta
+from .parametri import FONTI, Condizione, Parametri, interpreta
 from .schemi_truffa import (ANTI_TRUFFA_BASE, ANTI_TRUFFA_COMPLETO, ANTI_TRUFFA_PS5_VINTED, CONCORSI,
                             LINGUE_OK, TITOLO_VENDE_LA_FOTO, VENDE_LA_FOTO)
 
@@ -33,6 +33,7 @@ class Regola:
     titolo: tuple[Filtro, ...] = ()
     descrizione: tuple[Filtro, ...] = ()
     fonti: tuple[str, ...] = FONTI       # i siti su cui agisce
+    condizione: Condizione | None = None  # se c'è, la pagina permette di modificarla (vedi scarta_parole)
 
 
 @dataclass(frozen=True)
@@ -103,28 +104,37 @@ class Ricerca:
 TITOLO = ("Titolo", "Modello (Vinted)")
 OVUNQUE = (*TITOLO, "Descrizione")
 
-CERCA_INVECE_DI_VENDERE = Regola(
+
+def scarta_parole(id: str, nome: str, spiegazione: str, parole: list[str]) -> Regola:
+    """Una regola che scarta i titoli con una di queste parole o frasi.
+
+    È scritta come i filtri aggiunti dalla pagina web, che quindi può modificarla: aggiunge la versione
+    modificata a quelli dell'utente e segna questa come eliminata. Così l'originale si può sempre ripristinare.
+    """
+    condizione = Condizione("titolo", [[parole]], nome)
+    return Regola(id, nome, spiegazione, dove=TITOLO, titolo=(scarta_se(condizione),), condizione=condizione)
+
+
+CERCA_INVECE_DI_VENDERE = scarta_parole(
     id="cerco",
     nome="Niente annunci di chi cerca",
     spiegazione="Scarta chi scrive “cerco” o “compro”.",
-    dove=TITOLO,
-    titolo=(esclude(r"\bcerco\b", r"\bcompro\b"),),
+    parole=["cerco", "compro"],
 )
 
-SCATOLE_VUOTE = Regola(
+SCATOLE_VUOTE = scarta_parole(
     id="scatola",
     nome="Niente scatole vuote",
     spiegazione="Scarta “solo scatola”, “scatola vuota” e simili.",
-    dove=TITOLO,
-    titolo=(esclude(r"\b(solo\s+scatola|scatola\s+vuota|box\s+vuot[oa])\b"),),
+    parole=["solo scatola", "scatola vuota", "box vuoto", "box vuota"],
 )
 
-GUASTI = Regola(
+GUASTI = scarta_parole(
     id="guaste",
     nome="Niente prodotti guasti",
     spiegazione="Scarta “per pezzi”, “non funzionante”, “guasto”, “rotto” e “difettoso”.",
-    dove=TITOLO,
-    titolo=(esclude(r"\b(per\s+(pezzi|ricambi)|non\s+funzionante|guast[oa]|rott[oa]|difettos[oa])\b"),),
+    parole=["per pezzi", "per ricambi", "non funzionante", "guasto", "guasta", "rotto", "rotta", "difettoso",
+            "difettosa"],
 )
 
 DESCRIZIONI_GONFIATE = Regola(
@@ -256,12 +266,11 @@ IPAD = Ricerca(
             titolo=(richiede(r"i\s*pad", r"\bpro\b"),),
         ),
         CERCA_INVECE_DI_VENDERE,
-        Regola(
+        scarta_parole(
             id="air_mini",
             nome="Niente iPad Air e mini",
             spiegazione="Scarta gli annunci con “Air” o “mini”.",
-            dove=TITOLO,
-            titolo=(esclude(r"\bair\b", r"\bmini\b"),),
+            parole=["air", "mini"],
         ),
         Regola(
             id="misure",
@@ -341,12 +350,11 @@ PS5 = Ricerca(
             titolo=(richiede(PS5_NOME, r"(\bpro\b|ps\s*5\s*pro\b)"),),   # anche "PS5Pro"
         ),
         CERCA_INVECE_DI_VENDERE,
-        Regola(
+        scarta_parole(
             id="altri_modelli",
             nome="Niente PS4, Slim, Portal e VR",
             spiegazione="Scarta gli annunci che nominano altri prodotti PlayStation.",
-            dove=TITOLO,
-            titolo=(esclude(r"\bps\s*4\b", r"play\s*station\s*4", r"\bslim\b", r"\bportal\b", r"\bvr\s*2?\b"),),
+            parole=["ps4", "ps 4", "playstation 4", "playstation4", "play station 4", "slim", "portal", "vr", "vr2"],
         ),
         SCATOLE_VUOTE,
         GUASTI,
@@ -392,5 +400,6 @@ def elenco_regole() -> dict[str, list[dict]]:
     """Le regole di ogni ricerca, come le mostra la pagina web; sotto "*" quelle delle ricerche create lì."""
     regole = {ricerca.nome: ricerca.regole for ricerca in RICERCHE} | {"*": REGOLE_GENERICHE}
     return {nome: [{"id": regola.id, "nome": regola.nome, "spiegazione": regola.spiegazione,
-                    "dove": list(regola.dove), "fonti": list(regola.fonti)}
+                    "dove": list(regola.dove), "fonti": list(regola.fonti),
+                    "condizione": regola.condizione and asdict(regola.condizione)}
                    for regola in elenco] for nome, elenco in regole.items()}

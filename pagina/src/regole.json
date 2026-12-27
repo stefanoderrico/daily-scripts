@@ -12,7 +12,8 @@
         "Vinted",
         "Subito",
         "eBay"
-      ]
+      ],
+      "condizione": null
     },
     {
       "id": "cerco",
@@ -26,7 +27,19 @@
         "Vinted",
         "Subito",
         "eBay"
-      ]
+      ],
+      "condizione": {
+        "dove": "titolo",
+        "blocchi": [
+          [
+            [
+              "cerco",
+              "compro"
+            ]
+          ]
+        ],
+        "nome": "Niente annunci di chi cerca"
+      }
     },
     {
       "id": "misure",
@@ -41,7 +54,8 @@
         "Vinted",
         "Subito",
         "eBay"
-      ]
+      ],
+      "condizione": null
     },
     {
       "id": "intel",
@@ -56,7 +70,8 @@
         "Vinted",
         "Subito",
         "eBay"
-      ]
+      ],
+      "condizione": null
     },
     {
       "id": "air_neo",
@@ -71,7 +86,8 @@
         "Vinted",
         "Subito",
         "eBay"
-      ]
+      ],
+      "condizione": null
     },
     {
       "id": "prezzo_alto",
@@ -86,7 +102,8 @@
         "Vinted",
         "Subito",
         "eBay"
-      ]
+      ],
+      "condizione": null
     },
     {
       "id": "chip",
@@ -101,7 +118,8 @@
         "Vinted",
         "Subito",
         "eBay"
-      ]
+      ],
+      "condizione": null
     }
   ],
   "iPad Pro 11 M4/M5": [
@@ -117,7 +135,8 @@
         "Vinted",
         "Subito",
         "eBay"
-      ]
+      ],
+      "condizione": null
     },
     {
       "id": "cerco",
@@ -131,7 +150,19 @@
         "Vinted",
         "Subito",
         "eBay"
-      ]
+      ],
+      "condizione": {
+        "dove": "titolo",
+        "blocchi": [
+          [
+            [
+              "cerco",
+              "compro"
+            ]
+          ]
+        ],
+        "nome": "Niente annunci di chi cerca"
+      }
     },
     {
       "id": "air_mini",
@@ -145,7 +176,19 @@
         "Vinted",
         "Subito",
         "eBay"
-      ]
+      ],
+      "condizione": {
+        "dove": "titolo",
+        "blocchi": [
+          [
+            [
+              "air",
+              "mini"
+            ]
+          ]
+        ],
+        "nome": "Niente iPad Air e mini"
+      }
     },
     {
       "id": "misure",
@@ -160,7 +203,8 @@
         "Vinted",
         "Subito",
         "eBay"
-      ]
+      ],
+      "condizione": null
     },
     {
       "id": "accessori",
@@ -174,7 +218,8 @@
         "Vinted",
         "Subito",
         "eBay"
-      ]
+      ],
+      "condizione": null
     },
     {
       "id": "chip",
@@ -189,7 +234,8 @@
         "Vinted",
         "Subito",
         "eBay"
-      ]
+      ],
+      "condizione": null
     }
   ],
   "PS5 Pro": [
@@ -205,7 +251,8 @@
         "Vinted",
         "Subito",
         "eBay"
-      ]
+      ],
+      "condizione": null
     },
     {
       "id": "cerco",
@@ -219,7 +266,19 @@
         "Vinted",
         "Subito",
         "eBay"
-      ]
+      ],
+      "condizione": {
+        "dove": "titolo",
+        "blocchi": [
+          [
+            [
+              "cerco",
+              "compro"
+            ]
+          ]
+        ],
+        "nome": "Niente annunci di chi cerca"
+      }
     },
     {
       "id": "altri_modelli",
@@ -233,7 +292,26 @@
         "Vinted",
         "Subito",
         "eBay"
-      ]
+      ],
+      "condizione": {
+        "dove": "titolo",
+        "blocchi": [
+          [
+            [
+              "ps4",
+              "ps 4",
+              "playstation 4",
+              "playstation4",
+              "play station 4",
+              "slim",
+              "portal",
+              "vr",
+              "vr2"
+            ]
+          ]
+        ],
+        "nome": "Niente PS4, Slim, Portal e VR"
+      }
     },
     {
       "id": "scatola",
@@ -247,7 +325,21 @@
         "Vinted",
         "Subito",
         "eBay"
-      ]
+      ],
+      "condizione": {
+        "dove": "titolo",
+        "blocchi": [
+          [
+            [
+              "solo scatola",
+              "scatola vuota",
+              "box vuoto",
+              "box vuota"
+            ]
+          ]
+        ],
+        "nome": "Niente scatole vuote"
+      }
     },
     {
       "id": "guaste",
@@ -261,7 +353,26 @@
         "Vinted",
         "Subito",
         "eBay"
-      ]
+      ],
+      "condizione": {
+        "dove": "titolo",
+        "blocchi": [
+          [
+            [
+              "per pezzi",
+              "per ricambi",
+              "non funzionante",
+              "guasto",
+              "guasta",
+              "rotto",
+              "rotta",
+              "difettoso",
+              "difettosa"
+            ]
+          ]
+        ],
+        "nome": "Niente prodotti guasti"
+      }
     },
     {
       "id": "accessori",
@@ -275,7 +386,8 @@
         "Vinted",
         "Subito",
         "eBay"
-      ]
+      ],
+      "condizione": null
     },
     {
       "id": "foto",
@@ -287,7 +399,8 @@
       ],
       "fonti": [
         "Vinted"
-      ]
+      ],
+      "condizione": null
     },
     {
       "id": "descrizione_gonfiata",
@@ -298,7 +411,8 @@
       ],
       "fonti": [
         "Vinted"
-      ]
+      ],
+      "condizione": null
     },
     {
       "id": "truffe",
@@ -312,7 +426,8 @@
         "Vinted",
         "Subito",
         "eBay"
-      ]
+      ],
+      "condizione": null
     }
   ],
   "*": [
@@ -328,7 +443,19 @@
         "Vinted",
         "Subito",
         "eBay"
-      ]
+      ],
+      "condizione": {
+        "dove": "titolo",
+        "blocchi": [
+          [
+            [
+              "cerco",
+              "compro"
+            ]
+          ]
+        ],
+        "nome": "Niente annunci di chi cerca"
+      }
     },
     {
       "id": "scatola",
@@ -342,7 +469,21 @@
         "Vinted",
         "Subito",
         "eBay"
-      ]
+      ],
+      "condizione": {
+        "dove": "titolo",
+        "blocchi": [
+          [
+            [
+              "solo scatola",
+              "scatola vuota",
+              "box vuoto",
+              "box vuota"
+            ]
+          ]
+        ],
+        "nome": "Niente scatole vuote"
+      }
     },
     {
       "id": "guaste",
@@ -356,7 +497,26 @@
         "Vinted",
         "Subito",
         "eBay"
-      ]
+      ],
+      "condizione": {
+        "dove": "titolo",
+        "blocchi": [
+          [
+            [
+              "per pezzi",
+              "per ricambi",
+              "non funzionante",
+              "guasto",
+              "guasta",
+              "rotto",
+              "rotta",
+              "difettoso",
+              "difettosa"
+            ]
+          ]
+        ],
+        "nome": "Niente prodotti guasti"
+      }
     },
     {
       "id": "descrizione_gonfiata",
@@ -367,7 +527,8 @@
       ],
       "fonti": [
         "Vinted"
-      ]
+      ],
+      "condizione": null
     },
     {
       "id": "truffe",
@@ -381,7 +542,8 @@
         "Vinted",
         "Subito",
         "eBay"
-      ]
+      ],
+      "condizione": null
     }
   ]
 }
