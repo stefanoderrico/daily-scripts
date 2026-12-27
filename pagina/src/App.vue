@@ -31,8 +31,8 @@ async function carica() {
 function aggiungi(ricerca) {
   ricerche.value.push(ricerca)
   staCreando.value = false
-  esito.value = `“${ricerca.ricerca}” creata. Il primo controllo memorizza gli annunci già online, poi arrivano `
-    + 'gli avvisi di quelli nuovi.'
+  esito.value = `“${ricerca.ricerca}” creata. Fra qualche minuto ricevi su Telegram i più economici già online, al `
+    + 'massimo 20, poi un avviso per ogni annuncio nuovo.'
 }
 
 function togli(nome) {

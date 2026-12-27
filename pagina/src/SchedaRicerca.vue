@@ -123,7 +123,10 @@ function ripristina(id) {
     </div>
 
     <div v-show="aperta" class="dettagli">
-      <p v-if="!valori.attiva" class="nota">Quando la riaccendi, gli annunci già online non vengono segnalati.</p>
+      <p v-if="!valori.attiva" class="nota">
+        {{ valori.testi ? 'Quando la riaccendi ricevi di nuovo i più economici già online, al massimo 20.'
+          : 'Quando la riaccendi, gli annunci già online non vengono segnalati.' }}
+      </p>
 
       <section v-if="valori.testi">
         <h3>Che cosa cercare</h3>
@@ -154,7 +157,7 @@ function ripristina(id) {
           </select>
         </label>
         <p v-if="!nuova" class="nota">
-          Se cambi testo o categoria, gli annunci già online non vengono segnalati.
+          Se cambi testo o categoria ricevi i più economici già online, al massimo 20.
         </p>
       </section>
 

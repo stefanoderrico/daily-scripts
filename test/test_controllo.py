@@ -53,9 +53,11 @@ def avvisi(monkeypatch):
         funziona = True
 
     mandati = Avvisi()
+    mandati.silenziosi = []
 
-    def segnala(annuncio, ricerca, argomenti, prezzo_precedente=None):
+    def segnala(annuncio, ricerca, argomenti, prezzo_precedente=None, silenzioso=False):
         if mandati.funziona:
+            mandati.silenziosi.append(silenzioso)
             mandati.append((annuncio.id, prezzo_precedente))
         return mandati.funziona
 
@@ -204,12 +206,49 @@ def nuova_ricerca(**campi):
 
 def test_ricerca_creata_dalla_pagina(giro, avvisi, pagina):
     pagina["altre"] = [nuova_ricerca()]
-    giro(macbook(1), macbook(2, 3000))             # il primo giro memorizza e basta
-    assert avvisi == []
+    giro(macbook(2, 3000), macbook(1), macbook(9, 9000))   # il primo giro segnala quelli già online
+    assert avvisi == [(1, None), (2, None)]
+    assert avvisi.silenziosi == [False, True]                  # suona solo il primo
     giro(macbook(2, 3000), macbook(3, 3000), macbook(4))
-    assert avvisi == [(4, None), (3, None), (4, None)]   # il 3 costa troppo per la ricerca dei MacBook
+    assert avvisi[2:] == [(4, None), (3, None), (4, None)]   # il 3 costa troppo per la ricerca dei MacBook
     giro(macbook(3, 2900))
-    assert avvisi[3:] == [(3, 3000)]
+    assert avvisi[5:] == [(3, 3000)]
+    assert not any(avvisi.silenziosi[2:])
+
+
+@pytest.mark.parametrize("fonti, testi, attesi", [
+    (["Vinted"], ["a"], 6), (["Vinted", "Subito"], ["a"], 3), (["Vinted", "Subito", "eBay"], ["a", "b", "c"], 2)])
+def test_massimo_di_annunci_gia_online(giro, avvisi, pagina, monkeypatch, fonti, testi, attesi):
+    monkeypatch.setattr(controllo, "MAX_GIA_ONLINE", 6)
+    pagina["altre"] = [nuova_ricerca(prezzo_min=2000, fonti=fonti, testi=testi)]
+    annunci = [macbook(n, 3000 - n) for n in range(2, 12)]
+    giro(*annunci)
+    giro(*annunci)
+    assert sorted(avvisi) == [(n, None) for n in range(12 - attesi, 12)]   # i più economici, una volta sola
+
+
+def test_annunci_gia_online_da_riprovare(giro, avvisi, sito, pagina):
+    pagina["altre"] = [nuova_ricerca(prezzo_min=2000)]
+    avvisi.funziona = False
+    with pytest.raises(RuntimeError, match="1 avvisi non inviati"):
+        giro(macbook(2, 3000))
+    avvisi.funziona = True
+    sito.descrizione_leggibile = False
+    giro(macbook(2, 3000))
+    assert avvisi == []
+    sito.descrizione_leggibile = True
+    giro(macbook(2, 3000))
+    assert avvisi == [(2, None)]
+
+
+def test_primo_avvio_rimandato_se_il_giro_e_lungo(giro, avvisi, pagina, monkeypatch):
+    pagina["altre"] = [nuova_ricerca(prezzo_min=2000)]
+    with monkeypatch.context() as lento:
+        lento.setattr(controllo, "TEMPO_PRIMI_AVVII", -1)
+        giro(macbook(2, 3000))
+    assert avvisi == []
+    giro(macbook(2, 3000))
+    assert avvisi == [(2, None)]
 
 
 def test_ricerca_senza_risultati_al_primo_giro(giro, avvisi, pagina):
@@ -223,19 +262,20 @@ def test_ricerca_senza_risultati_al_primo_giro(giro, avvisi, pagina):
     lambda altre: altre[0].update(testi=["macbook pro"]),
     lambda altre: altre[0].update(categoria_subito="usato"),
 ])
-def test_cambiare_che_cosa_si_cerca_riparte_da_capo(giro, avvisi, pagina, cambio):
+def test_cambiare_che_cosa_si_cerca_e_come_un_primo_avvio(giro, avvisi, pagina, monkeypatch, cambio):
+    monkeypatch.setattr(controllo, "MAX_GIA_ONLINE", 3)
     pagina["altre"] = [nuova_ricerca()]
-    giro()
+    giro(macbook(2, 3000))
     cambio(pagina["altre"])
-    giro(macbook(2, 3000), macbook(3, 3000))
-    assert avvisi == []
+    giro(macbook(2, 3000), macbook(3, 3000), macbook(4, 3500))
+    assert avvisi == [(2, None), (3, None)]   # il 2 era già stato segnalato, il 4 supera il massimo
 
 
 def test_ricerca_eliminata_e_ricreata(giro, avvisi, pagina):
     for altre in ([nuova_ricerca()], [], [nuova_ricerca()]):
         pagina["altre"] = altre
         giro(macbook(2, 3000))
-    assert avvisi == []
+    assert avvisi == [(2, None), (2, None)]   # ricreata, riparte da zero
 
 
 def test_su_ebay_un_solo_testo_nuovo_per_giro(tmp_path, avvisi, pagina, monkeypatch):
@@ -289,6 +329,7 @@ class TelegramFinto:
             self.sezioni[self.ultima] = json["name"]
             return self._rispondi(200, result={"message_thread_id": self.ultima})
         self.messaggi.append((json["chat_id"], sezione, json["text"]))
+        self.ultimo_silenzioso = json.get("disable_notification", False)
         return self._rispondi(200, result={})
 
     @staticmethod
@@ -315,6 +356,9 @@ def test_telegram(telegram):
         ("TELEGRAM_CHAT_ID_MAC", None), ("TELEGRAM_CHAT_ID_SUBITO", None)]
     assert telegram.messaggi[1][2].startswith(
         "📉 MacBook Pro 16: da 1200 a 1000 € (Subito, Roma)\nMacBook Pro 16\n")
+    assert not telegram.ultimo_silenzioso
+    notifiche.segnala(macbook(1), MACBOOK, {}, silenzioso=True)
+    assert telegram.ultimo_silenzioso
     telegram.rifiuta = "sendMessage"
     assert not notifiche.segnala(macbook(1), MACBOOK, {})
 

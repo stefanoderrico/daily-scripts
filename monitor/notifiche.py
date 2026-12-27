@@ -46,7 +46,7 @@ def apri_argomenti(ricerche: list[Ricerca], argomenti: dict[str, int]) -> None:
 
 
 def segnala(annuncio: Annuncio, ricerca: Ricerca, argomenti: dict[str, int],
-            prezzo_precedente: float | None = None) -> bool:
+            prezzo_precedente: float | None = None, silenzioso: bool = False) -> bool:
     """Avvisa di un annuncio nuovo o, se c'è un prezzo precedente, ribassato. False se l'invio fallisce."""
     provenienza = f"{annuncio.fonte}, {annuncio.luogo}" if annuncio.luogo else annuncio.fonte
     if prezzo_precedente is None:
@@ -56,18 +56,19 @@ def segnala(annuncio: Annuncio, ricerca: Ricerca, argomenti: dict[str, int],
                         f"({provenienza})")
     if not ricerca.creata_dalla_pagina:
         chat = os.getenv(CHAT_PER_FONTE.get(annuncio.fonte, "")) or os.getenv(ricerca.chat)
-        return invia(intestazione, annuncio.titolo, annuncio.url, chat)
+        return invia(intestazione, annuncio.titolo, annuncio.url, chat, silenzioso=silenzioso)
 
     gruppo = os.getenv(CHAT_ARGOMENTI)   # se manca, l'avviso va alla chat principale
     try:
         return invia(intestazione, annuncio.titolo, annuncio.url, gruppo,
-                      argomenti.get(ricerca.nome) if gruppo else None)
+                     argomenti.get(ricerca.nome) if gruppo else None, silenzioso)
     except ArgomentoEliminato:
         del argomenti[ricerca.nome]      # si ricrea al prossimo giro; intanto si usa la sezione generale
-        return invia(intestazione, annuncio.titolo, annuncio.url, gruppo)
+        return invia(intestazione, annuncio.titolo, annuncio.url, gruppo, silenzioso=silenzioso)
 
 
-def invia(intestazione: str, testo: str, url: str = "", chat: str | None = None, argomento: int | None = None) -> bool:
+def invia(intestazione: str, testo: str, url: str = "", chat: str | None = None, argomento: int | None = None,
+          silenzioso: bool = False) -> bool:
     """Manda un messaggio alla chat indicata o, se manca, a quella principale."""
     if sys.platform == "darwin":
         _notifica_mac(intestazione, testo, url)
@@ -76,6 +77,8 @@ def invia(intestazione: str, testo: str, url: str = "", chat: str | None = None,
     dati = {"chat_id": chat or os.getenv(CHAT_PRINCIPALE), "text": f"{intestazione}\n{testo}\n{url}".strip()}
     if argomento:
         dati["message_thread_id"] = argomento
+    if silenzioso:
+        dati["disable_notification"] = True
     try:
         _chiedi("sendMessage", dati)
     except ArgomentoEliminato:

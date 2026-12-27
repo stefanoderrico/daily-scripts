@@ -18,6 +18,11 @@ log = logging.getLogger(__name__)
 
 RIBASSO_MINIMO = 0.5   # euro: sotto questa cifra è solo un arrotondamento
 
+# Primo avvio di una ricerca creata dalla pagina: quanti annunci già online segnalare.
+MAX_GIA_ONLINE = 20
+MAX_DA_LEGGERE = 25          # descrizioni per ogni sito: ognuna costa qualche secondo
+TEMPO_PRIMI_AVVII = 120      # secondi dall'inizio del giro: dopo, i primi avvii si rimandano al prossimo
+
 
 class Controllo:
     """Esegue tutte le ricerche su tutte le fonti.
@@ -30,12 +35,16 @@ class Controllo:
         self.fonti = fonti
         self.stato = stato
         self.avvisi_falliti = 0
+        self.inizio = 0.0
+        self.gia_suonato: set[str] = set()   # ricerche nuove per cui in questo giro il telefono ha già suonato
         self.turno_ebay: tuple[str, str] | None = None
 
     def esegui(self) -> None:
         riepilogo = []
         errori = defaultdict(list)   # sito -> esito di ogni ricerca: l'errore, oppure None
         self.avvisi_falliti = 0
+        self.inizio = time.monotonic()
+        self.gia_suonato.clear()
         ricerche = ricerche_attive(self.stato)
         self.turno_ebay = scegli_turno_ebay(ricerche)
         notifiche.apri_argomenti(ricerche, self.stato.argomenti)
@@ -73,22 +82,34 @@ class Controllo:
     def _controlla(self, ricerca: Ricerca, fonte: Fonte, testi: tuple[str, ...]) -> tuple[int, int]:
         """Esegue una ricerca su una fonte. Restituisce quanti annunci ha letto e quanti segnalati."""
         letti, segnalati = set(), 0
+        gia_online, avviati = {}, []   # per il primo avvio delle ricerche create dalla pagina
         for indice, testo in enumerate(testi):
             if indice:
                 pausa(1, 3)
             annunci = fonte.cerca(ricerca, testo)
             letti.update(annuncio.id for annuncio in annunci)
 
-            # La prima volta che si usa un testo gli annunci già online si memorizzano e basta,
-            # altrimenti arriverebbero decine di avvisi insieme.
+            # La prima volta che si usa un testo gli annunci già online non si segnalano tutti:
+            # arriverebbero decine di avvisi insieme.
             segnaposto = ricerca.segnaposto(fonte.nome, testo)
             if self.stato.avviata(segnaposto):
                 segnalati += sum(self._esamina(annuncio, ricerca, fonte) for annuncio in annunci)
+            elif ricerca.creata_dalla_pagina:
+                gia_online.update((annuncio.id, annuncio) for annuncio in annunci)
+                avviati.append(segnaposto)
             else:
                 log.info("Primo avvio di '%s' (%s) su %s: memorizzo %d annunci senza avvisare",
                          ricerca.nome, testo, fonte.nome, len(annunci))
                 for annuncio in annunci:
                     self.stato.registra(ricerca.chiave(annuncio), annuncio.prezzo)
+                self.stato.segna_avviata(segnaposto)
+
+        if avviati and time.monotonic() - self.inizio < TEMPO_PRIMI_AVVII:
+            # Il massimo si divide fra i siti e, su eBay, anche fra i testi, che lì arrivano uno per giro.
+            divisore = len(ricerca.parametri.fonti) * len(ricerca.testi_per(fonte.nome)) // len(testi)
+            segnalati += self._segnala_gia_online(list(gia_online.values()), ricerca, fonte,
+                                                  massimo=MAX_GIA_ONLINE // divisore)
+            for segnaposto in avviati:
                 self.stato.segna_avviata(segnaposto)
         return len(letti), segnalati
 
@@ -101,7 +122,7 @@ class Controllo:
             return tuple(testo for testo in testi if (ricerca.nome, testo) == self.turno_ebay)
         return testi
 
-    def _esamina(self, annuncio: Annuncio, ricerca: Ricerca, fonte: Fonte) -> bool:
+    def _esamina(self, annuncio: Annuncio, ricerca: Ricerca, fonte: Fonte, silenzioso: bool = False) -> bool:
         """Se l'annuncio è nuovo o ribassato e passa i filtri manda l'avviso. True se lo ha mandato."""
         chiave = ricerca.chiave(annuncio)
         prezzo_precedente = None
@@ -121,7 +142,7 @@ class Controllo:
                     f"{annuncio.titolo} – {annuncio.url}")
             if motivo:
                 log.info("Scartato %s – %s", riga, motivo)
-            elif notifiche.segnala(annuncio, ricerca, self.stato.argomenti, prezzo_precedente):
+            elif notifiche.segnala(annuncio, ricerca, self.stato.argomenti, prezzo_precedente, silenzioso):
                 log.info("%s %s", "NUOVO" if prezzo_precedente is None else "RIBASSO", riga)
             else:
                 self.avvisi_falliti += 1
@@ -129,6 +150,27 @@ class Controllo:
 
         self.stato.registra(chiave, annuncio.prezzo)
         return motivo is None
+
+    def _segnala_gia_online(self, annunci: list[Annuncio], ricerca: Ricerca, fonte: Fonte,
+                            massimo: int) -> int:
+        """Primo avvio di una ricerca creata dalla pagina: segnala i più economici fra gli annunci adatti e
+        memorizza gli altri. Restituisce quanti ne ha segnalati."""
+        candidati = sorted((annuncio for annuncio in annunci if ricerca.motivo_titolo(annuncio) is None),
+                           key=lambda annuncio: annuncio.prezzo)
+        esaminati, segnalati = set(), 0
+        for annuncio in candidati[:MAX_DA_LEGGERE]:
+            if segnalati == massimo:
+                break
+            esaminati.add(annuncio.id)
+            # suona solo il primo: gli altri arrivano in silenzio
+            if self._esamina(annuncio, ricerca, fonte, silenzioso=ricerca.nome in self.gia_suonato):
+                self.gia_suonato.add(ricerca.nome)
+                segnalati += 1
+                pausa(3, 4)   # Telegram accetta 20 messaggi al minuto per gruppo
+        for annuncio in annunci:
+            if annuncio.id not in esaminati:
+                self.stato.registra(ricerca.chiave(annuncio), annuncio.prezzo)
+        return segnalati
 
     @staticmethod
     def _leggi_dettagli(annuncio: Annuncio, fonte: Fonte) -> bool:
@@ -157,10 +199,12 @@ def ricerche_attive(stato: Stato) -> list[Ricerca]:
         except Exception as errore:
             log.warning("Parametri non letti da Supabase, uso gli ultimi salvati: %s", errore)
     attive = [ricerca for ricerca in crea_ricerche(stato.parametri) if ricerca.parametri.attiva]
-    # Una ricerca o un sito che ora è spento, quando si riaccende riparte come nuovo: senza avvisi per
-    # gli annunci già online.
-    stato.dimentica_avvii(tranne={ricerca.segnaposto(fonte, testo) for ricerca in attive
-                                  for fonte in ricerca.parametri.fonti for testo in ricerca.testi_per(fonte)})
+    # Una ricerca o un sito che ora è spento, quando si riaccende riparte come nuovo: senza un avviso per
+    # ogni annuncio già online.
+    stato.dimentica(
+        tranne_segnaposti={ricerca.segnaposto(fonte, testo) for ricerca in attive
+                           for fonte in ricerca.parametri.fonti for testo in ricerca.testi_per(fonte)},
+        tranne_ricerche={ricerca.nome for ricerca in attive})
     return attive
 
 

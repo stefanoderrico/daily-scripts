@@ -36,7 +36,8 @@ cerca → già visto? → filtri su titolo e prezzo → scarica la descrizione �
 - **Cambiare un prezzo, scegliere i siti o spegnere una ricerca:** dalla pagina web. I valori in `ricerche.py` sono
   solo quelli di partenza.
 - **Creare o eliminare una ricerca:** dalla pagina web. Usa le `REGOLE_GENERICHE` di `ricerche.py`, adatte a
-  qualsiasi prodotto. Al primo giro gli annunci già online vengono memorizzati senza avvisi.
+  qualsiasi prodotto. Al primo giro segnala i più economici fra gli annunci già online, al massimo 20 divisi fra
+  i siti, e memorizza gli altri.
 - **Vedere, spegnere o eliminare un filtro:** dalla pagina web, che elenca le regole di ogni ricerca. Quelle
   eliminate restano nel codice e si possono ripristinare.
 - **Chiedere parole obbligatorie:** dalla pagina web. Fra parole alternative ne basta una; se le richieste sono
@@ -45,8 +46,9 @@ cerca → già visto? → filtri su titolo e prezzo → scarica la descrizione �
   con "insieme" (tutte presenti) o "una dopo l'altra" (in ordine e vicine); le esclusioni sono in OR tra loro.
 - **Cambiare o aggiungere un filtro:** si modifica una `Regola` in `ricerche.py`, poi `python -m monitor --regole`
   aggiorna l'elenco mostrato dalla pagina.
-- **Aggiungere una ricerca con filtri su misura:** si crea un'altra `Ricerca` e la si aggiunge a `RICERCHE`. Per
-  vederla nella pagina si aggiunge una riga alla tabella `parametri`, con lo stesso nome.
+- **Aggiungere una ricerca con filtri su misura:** si crea un'altra `Ricerca` e la si aggiunge a `RICERCHE`. Al
+  primo giro gli annunci già online vengono memorizzati senza avvisi. Per vederla nella pagina si
+  aggiunge una riga alla tabella `parametri`, con lo stesso nome.
 - **Aggiungere un sito:** si scrive una sottoclasse di `Fonte` e la si aggiunge a `fonti_attive()`.
 
 ## I dati
