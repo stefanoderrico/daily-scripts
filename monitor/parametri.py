@@ -52,6 +52,7 @@ class Parametri:
     fonti: tuple[str, ...] = FONTI
     requisiti: tuple[Condizione, ...] = ()    # aggiunti a mano; devono valere tutti
     esclusioni: tuple[Condizione, ...] = ()   # aggiunte a mano; basta che ne valga una
+    traduzione: bool = False               # cerca requisiti ed esclusioni anche nel testo tradotto in italiano
     regole_spente: tuple[str, ...] = ()    # id delle regole di ricerche.py da non applicare
     regole_eliminate: tuple[str, ...] = () # come sopra, ma la pagina non le mostra più nell'elenco
     attiva: bool = True
