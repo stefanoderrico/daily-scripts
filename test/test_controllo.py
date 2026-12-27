@@ -2,11 +2,12 @@
 
 import json
 from dataclasses import replace
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
 import pytest
 
-from monitor import controllo, filtri, notifiche, parametri, ricerche, stato
+from monitor import controllo, filtri, notifiche, parametri, ricerche, salute, stato
 from monitor.annuncio import Annuncio
 from monitor.controllo import Controllo
 from monitor.fonti import Fonte
@@ -110,12 +111,15 @@ def test_riprova_se_la_descrizione_non_si_legge(giro, avvisi, sito):
     assert avvisi == [(2, None), (1, 1000)]
 
 
-def test_errore_se_vinted_non_risponde(giro, sito, monkeypatch):
+def test_errore_se_vinted_non_risponde(giro, sito, tmp_path, monkeypatch):
     def cerca(*_):
         raise ConnectionError("403")
     monkeypatch.setattr(sito, "cerca", cerca)
     with pytest.raises(RuntimeError, match="Vinted non risponde"):
         giro()
+    salvato = json.loads((tmp_path / "salute.json").read_text())
+    assert salvato["siti"]["Vinted"]["errore"] == "403"
+    assert datetime.now(timezone.utc) - datetime.fromisoformat(salvato["ultimo_controllo"]) < timedelta(minutes=1)
 
 
 @pytest.fixture
@@ -260,7 +264,7 @@ def test_la_memoria_non_dimentica_gli_annunci_online(tmp_path, monkeypatch):
     memoria = Stato(tmp_path)
     for id_annuncio in (1, 4):   # il più vecchio è ancora online, e ne arriva uno nuovo
         memoria.registra(id_annuncio, 5)
-    memoria.salva()
+    memoria.salva(datetime.now(timezone.utc))
     assert json.loads((tmp_path / "vinted_seen.json").read_text()) == ["#init:x", 3, 1, 4]
     assert json.loads((tmp_path / "vinted_prezzi.json").read_text()) == {"1": 5, "4": 5}
 
@@ -343,3 +347,27 @@ def test_sezione_non_creabile_o_gruppo_mancante(telegram, monkeypatch):
     assert notifiche.segnala(macbook(1), ricerca, {ricerca.nome: 10})
     assert [messaggio[:2] for messaggio in telegram.messaggi] == [
         ("TELEGRAM_CHAT_ID_ARGOMENTI", None), ("TELEGRAM_CHAT_ID", None)]
+
+
+def test_avvisa_se_un_sito_resta_fermo(telegram):
+    siti = {}
+    inizio = datetime(2026, 1, 1, tzinfo=timezone.utc)
+
+    def dopo(minuti, errore):
+        """Gli avvisi mandati da un giro in cui Vinted funziona e Subito dà questo errore."""
+        telegram.messaggi.clear()
+        salute.aggiorna(siti, {"Vinted": None, "Subito": errore}, inizio + timedelta(minutes=minuti))
+        return [messaggio[2].splitlines()[0] for messaggio in telegram.messaggi]
+
+    assert dopo(0, "403") == dopo(20, None) == dopo(22, "403") == dopo(50, "403") == []   # si riparte da 22
+    telegram.rifiuta = "sendMessage"
+    assert dopo(52, "403") == []
+    telegram.rifiuta = None
+    assert dopo(54, "500") == ["⚠️ Subito non risponde da 32 minuti"]
+    assert dopo(56, "500") == []
+    assert siti == {"Vinted": None, "Subito": {"dal": "2026-01-01T00:22:00+00:00", "avvisato": True, "errore": "500"}}
+    assert dopo(58, None) == ["✅ Subito ha ripreso a rispondere"]
+    assert dopo(60, None) == []
+
+    salute.aggiorna(siti, {"Vinted": None}, inizio)   # Subito è stato spento in tutte le ricerche
+    assert siti == {"Vinted": None}

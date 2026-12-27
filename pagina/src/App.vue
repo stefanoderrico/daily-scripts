@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import Accesso from './Accesso.vue'
 import SchedaRicerca from './SchedaRicerca.vue'
+import StatoMonitor from './StatoMonitor.vue'
 import { supabase } from './supabase.js'
 
 const MASSIMO_CREATE = 6 // ogni ricerca allunga il controllo, che deve finire in un paio di minuti
@@ -52,6 +53,7 @@ watch(utente, (id) => id && carica())
     <p v-if="!supabase">Manca il collegamento a Supabase: compila <code>supabase.json</code>.</p>
     <Accesso v-else-if="utente === null" />
     <template v-else-if="utente">
+      <StatoMonitor />
       <p v-if="errore" class="errore" role="alert">
         {{ errore }} <button class="testuale" @click="carica">Riprova</button>
       </p>
