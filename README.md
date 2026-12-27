@@ -40,10 +40,10 @@ cerca → già visto? → filtri su titolo e prezzo → scarica la descrizione �
   i siti, e memorizza gli altri.
 - **Vedere, spegnere o eliminare un filtro:** dalla pagina web, che elenca le regole di ogni ricerca. Quelle
   eliminate restano nel codice e si possono ripristinare.
-- **Chiedere parole obbligatorie:** dalla pagina web. Fra parole alternative ne basta una; se le richieste sono
-  più di una devono valere tutte.
-- **Escludere parole:** dalla pagina web, nel titolo, nella descrizione o in entrambi. Più parole si combinano
-  con "insieme" (tutte presenti) o "una dopo l'altra" (in ordine e vicine); le esclusioni sono in OR tra loro.
+- **Chiedere o escludere parole:** dalla pagina web, nel titolo, nella descrizione o in entrambi. Un filtro è fatto
+  di blocchi, tutti da trovare (AND). Ogni blocco è una parola, con eventuali alternative separate da virgole (OR),
+  oppure una sequenza di parole vicine: `[senza → cavi / caricatore] e [ritiro / a mano]`. I filtri da escludere
+  sono in OR tra loro, quelli obbligatori in AND.
 - **Cambiare o aggiungere un filtro:** si modifica una `Regola` in `ricerche.py`, poi `python -m monitor --regole`
   aggiorna l'elenco mostrato dalla pagina.
 - **Aggiungere una ricerca con filtri su misura:** si crea un'altra `Ricerca` e la si aggiunge a `RICERCHE`. Al

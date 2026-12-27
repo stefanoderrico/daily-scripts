@@ -13,7 +13,7 @@ import re
 from collections.abc import Callable, Iterable
 
 from .annuncio import Annuncio
-from .parametri import Condizione, Esclusione, Requisito
+from .parametri import Condizione
 from .traduzione import traduci
 
 Filtro = Callable[[Annuncio], str | None]
@@ -98,34 +98,31 @@ SPAZIO = r"[^\w.,;:!?\n]+"
 POCO_DOPO = rf"{SPAZIO}(?:\w+{SPAZIO}){{0,3}}"
 
 
-def esclude_combinazione(esclusione: Esclusione) -> Filtro:
-    """Il filtro per un'esclusione aggiunta dalla pagina web."""
-    schemi = [_parola_intera(parola) for parola in esclusione.parole]
-    if esclusione.in_ordine:
-        schemi = [POCO_DOPO.join(schemi)]
-
-    def filtro(annuncio: Annuncio) -> str | None:
-        testo = _testo_di(annuncio, esclusione)
-        if all(re.search(schema, testo, re.I) for schema in schemi):
-            return f"esclusione aggiunta: {' + '.join(esclusione.parole)}"
-        return None
-    return filtro
+def scarta_se(condizione: Condizione) -> Filtro:
+    """Il filtro per le parole da escludere aggiunte dalla pagina web."""
+    vale = _verifica(condizione)
+    return lambda annuncio: f"esclusione aggiunta: {condizione}" if vale(annuncio) else None
 
 
-def richiede_una(requisito: Requisito) -> Filtro:
-    """Il filtro per le parole obbligatorie aggiunte dalla pagina web: ne basta una."""
-    schemi = [_parola_intera(parola) for parola in requisito.parole]
-
-    def filtro(annuncio: Annuncio) -> str | None:
-        if _cerca(schemi, _testo_di(annuncio, requisito)) is None:
-            return f"manca: {' / '.join(requisito.parole)}"
-        return None
-    return filtro
+def scarta_se_non(condizione: Condizione) -> Filtro:
+    """Il filtro per le parole obbligatorie aggiunte dalla pagina web."""
+    vale = _verifica(condizione)
+    return lambda annuncio: None if vale(annuncio) else f"manca: {condizione}"
 
 
-def _testo_di(annuncio: Annuncio, condizione: Condizione) -> str:
-    titolo, descrizione = annuncio.titolo_e_modello, annuncio.descrizione or ""
-    return {"titolo": titolo, "descrizione": descrizione, "ovunque": f"{titolo}\n{descrizione}"}[condizione.dove]
+def _verifica(condizione: Condizione) -> Callable[[Annuncio], bool]:
+    """Costruisce la funzione che dice se in un annuncio si trovano tutti i blocchi della condizione."""
+    schemi = [POCO_DOPO.join(_una_di(passo) for passo in blocco) for blocco in condizione.blocchi]
+
+    def vale(annuncio: Annuncio) -> bool:
+        titolo, descrizione = annuncio.titolo_e_modello, annuncio.descrizione or ""
+        testo = {"titolo": titolo, "descrizione": descrizione, "ovunque": f"{titolo}\n{descrizione}"}[condizione.dove]
+        return all(re.search(schema, testo, re.I) for schema in schemi)
+    return vale
+
+
+def _una_di(parole: Iterable[str]) -> str:
+    return f"(?:{'|'.join(_parola_intera(parola) for parola in parole)})"
 
 
 def _parola_intera(parola: str) -> str:

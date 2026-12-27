@@ -15,8 +15,8 @@ from itertools import chain
 
 from .annuncio import Annuncio
 from .filtri import (RAM_OLTRE_32, Filtro, accessorio_per, anti_truffa, chip_ammesso, cita,
-                     descrizione_esclude, descrizione_non_gonfiata, esclude, esclude_combinazione, primo_motivo,
-                     richiede, richiede_una, solo_su, sopra_prezzo_cita, venditore_affidabile)
+                     descrizione_esclude, descrizione_non_gonfiata, esclude, primo_motivo, richiede,
+                     scarta_se, scarta_se_non, solo_su, sopra_prezzo_cita, venditore_affidabile)
 from .parametri import FONTI, Parametri, interpreta
 from .schemi_truffa import (ANTI_TRUFFA_BASE, ANTI_TRUFFA_COMPLETO, ANTI_TRUFFA_PS5_VINTED, CONCORSI,
                             LINGUE_OK, TITOLO_VENDE_LA_FOTO, VENDE_LA_FOTO)
@@ -63,9 +63,8 @@ class Ricerca:
 
     def _aggiunti(self, *dove: str) -> list[Filtro]:
         """I filtri aggiunti dalla pagina web che controllano uno di questi campi."""
-        return [*(richiede_una(requisito) for requisito in self.parametri.requisiti if requisito.dove in dove),
-                *(esclude_combinazione(esclusione) for esclusione in self.parametri.esclusioni
-                  if esclusione.dove in dove)]
+        return [*(scarta_se_non(requisito) for requisito in self.parametri.requisiti if requisito.dove in dove),
+                *(scarta_se(esclusione) for esclusione in self.parametri.esclusioni if esclusione.dove in dove)]
 
     def motivo_titolo(self, annuncio: Annuncio) -> str | None:
         """Perché titolo o prezzo non vanno bene, oppure None."""
