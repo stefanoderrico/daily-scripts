@@ -40,12 +40,12 @@ cerca → già visto? → filtri su titolo e prezzo → scarica la descrizione �
   i siti, e memorizza gli altri.
 - **Vedere, spegnere o eliminare un filtro:** dalla pagina web, che elenca le regole di ogni ricerca. Quelle
   eliminate restano nel codice e si possono ripristinare. Le regole più semplici, create con `scarta_parole`, si
-  possono anche modificare: la versione nuova si aggiunge alle parole da escludere, l'originale resta ripristinabile.
-- **Chiedere o escludere parole:** dalla pagina web, nel titolo, nella descrizione o in entrambi. Un filtro è fatto
-  di blocchi, tutti da trovare (AND). Ogni blocco è una parola, con eventuali alternative (OR), oppure una
-  sequenza di parole vicine: `[senza → cavi / caricatore] e [ritiro / a mano]`. I filtri da escludere
+  possono anche modificare: la versione nuova si aggiunge ai filtri di esclusione, l'originale resta ripristinabile.
+- **Aggiungere filtri obbligatori o di esclusione:** dalla pagina web, sul titolo, sulla descrizione o su entrambi.
+  Un filtro è fatto di blocchi, tutti da trovare (AND). Ogni blocco è una parola, con eventuali alternative (OR),
+  oppure una sequenza di parole vicine: `[senza → cavi / caricatore] e [ritiro / a mano]`. I filtri di esclusione
   sono in OR tra loro, quelli obbligatori in AND. "Modifica" riapre un filtro già aggiunto.
-  Un interruttore, uno per ricerca, li applica anche alla traduzione in italiano.
+  Un interruttore, uno per ricerca, li applica anche alla traduzione in italiano: tutti o solo quelli di esclusione.
 - **Cambiare o aggiungere un filtro:** si modifica una `Regola` in `ricerche.py`, poi `python -m monitor --regole`
   aggiorna l'elenco mostrato dalla pagina.
 - **Aggiungere una ricerca con filtri su misura:** si crea un'altra `Ricerca` e la si aggiunge a `RICERCHE`. Al

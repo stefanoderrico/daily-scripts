@@ -102,6 +102,7 @@ input::placeholder { color: var(--tenue); opacity: 1; }
   cursor: pointer;
 }
 [role=switch]::before { content: ""; display: block; height: 100%; aspect-ratio: 1; border-radius: 50%; background: var(--scheda); }
+[role=switch]:disabled { opacity: .4; cursor: default; }
 [role=switch]:checked { background: var(--accento); }
 [role=switch]:checked::before { margin-left: auto; }
 

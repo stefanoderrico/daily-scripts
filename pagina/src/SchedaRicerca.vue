@@ -18,7 +18,8 @@ const MASSIMO_TESTI = 3
 const INIZIALI = {
   attiva: true, fonti: FONTI, testi: [''], categoria_subito: 'usato', categoria_vinted: null,
   prezzo_min: 0, prezzo_max: '', prezzo_min_vinted: null, recensioni_vinted: 6, stelle_vinted: 4.5,
-  requisiti: [], esclusioni: [], traduzione: false, regole_spente: [], regole_eliminate: [],
+  requisiti: [], esclusioni: [], traduzione: false, traduzione_requisiti: false,
+  regole_spente: [], regole_eliminate: [],
 }
 // Copia anche gli elenchi, che altrimenti sarebbero in comune fra i valori salvati e quelli nel modulo.
 const copia = (riga) =>
@@ -42,18 +43,19 @@ const suVinted = computed(() => valori.value.fonti.includes('Vinted'))
 const regoleVisibili = computed(() => regole.filter(({ id }) => !valori.value.regole_eliminate.includes(id)))
 const regoleEliminate = computed(() => regole.filter(({ id }) => valori.value.regole_eliminate.includes(id)))
 
+const filtriMiei = computed(() => valori.value.requisiti.length + valori.value.esclusioni.length)
+
 const riassunto = computed(() => {
-  const { attiva, fonti, prezzo_min, prezzo_max, requisiti, esclusioni, regole_spente } = valori.value
+  const { attiva, fonti, prezzo_min, prezzo_max, regole_spente } = valori.value
   if (!attiva) return 'Spenta, nessun avviso'
   if (!fonti.length) return 'Nessun portale, nessun avviso'
   const totale = regoleVisibili.value.length
   const accese = regoleVisibili.value.filter(({ id }) => !regole_spente.includes(id)).length
-  const mie = requisiti.length + esclusioni.length
   return [
     `${prezzo_min}–${prezzo_max} €`,
     fonti.length < FONTI.length && fonti.join(' e '),
     accese === totale ? `${accese} filtri accesi` : `${accese} filtri accesi su ${totale}`,
-    mie && `${mie} ${mie === 1 ? 'tuo' : 'tuoi'}`,
+    filtriMiei.value && `${filtriMiei.value} ${filtriMiei.value === 1 ? 'tuo' : 'tuoi'}`,
   ].filter(Boolean).join(' · ')
 })
 
@@ -224,7 +226,7 @@ function ripristina(id) {
       </section>
 
       <section>
-        <h3>Filtri</h3>
+        <h3>Filtri predefiniti</h3>
         <ul class="elenco">
           <li v-for="regola in regoleVisibili" :key="regola.id">
             <label class="riga">
@@ -242,7 +244,7 @@ function ripristina(id) {
                      :aria-label="regola.nome" @change="cambiaRegola('regole_spente', regola.id, !$event.target.checked)">
             </label>
             <template v-if="regola.id === inModifica">
-              <p class="nota">Dopo la conferma lo trovi fra le parole da escludere.</p>
+              <p class="nota">Dopo la conferma lo trovi tra i filtri di esclusione.</p>
               <ModuloCondizione :iniziale="regola.condizione" class="in-elenco"
                                 @scritta="modificaRegola(regola.id, $event)" @annullata="inModifica = ''" />
             </template>
@@ -267,22 +269,33 @@ function ripristina(id) {
       </section>
 
       <section>
-        <h3>Parole obbligatorie</h3>
+        <h3>Filtri obbligatori</h3>
         <Condizioni v-model="valori.requisiti" tipo="requisiti" />
       </section>
 
       <section>
-        <h3>Parole da escludere</h3>
+        <h3>Filtri di esclusione</h3>
         <Condizioni v-model="valori.esclusioni" tipo="esclusioni" />
       </section>
 
-      <label v-if="valori.requisiti.length + valori.esclusioni.length" class="riga">
-        <span>
-          <strong>Cerca anche nella traduzione</strong>
-          <span class="nota">Le parole obbligatorie e da escludere si cercano anche nell’annuncio tradotto in italiano.</span>
-        </span>
-        <input v-model="valori.traduzione" type="checkbox" role="switch">
-      </label>
+      <section>
+        <label class="riga">
+          <span>
+            <strong>Applica i filtri anche alla traduzione</strong>
+            <span class="nota">
+              {{ filtriMiei ? 'Cerca le parole anche nell’annuncio tradotto in italiano.'
+                : 'Vale per i filtri obbligatori e di esclusione: aggiungine uno per accenderlo.' }}
+            </span>
+          </span>
+          <input v-model="valori.traduzione" type="checkbox" role="switch" :disabled="!filtriMiei">
+        </label>
+        <div v-if="filtriMiei && valori.traduzione" class="scelte">
+          <label v-for="(testo, tutti) in { false: 'Solo di esclusione', true: 'Tutti i filtri' }" :key="tutti">
+            <input v-model="valori.traduzione_requisiti" type="radio" :name="`traduzione-${nome}`"
+                   :value="tutti === 'true'"> {{ testo }}
+          </label>
+        </div>
+      </section>
 
       <template v-if="valori.testi && !nuova">
         <button v-if="!daConfermare" type="button" class="testuale pericolo" @click="daConfermare = true">
