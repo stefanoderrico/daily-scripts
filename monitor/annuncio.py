@@ -36,9 +36,9 @@ class Annuncio:
     luogo: str = ""
     modello: str = ""           # solo Vinted: il campo "modello" scelto dal venditore
     descrizione: str | None = None
-    recensioni: int = 0         # solo Vinted
-    stelle: float = 0.0         # solo Vinted, da 0 a 5
-    id_api: str = ""            # solo eBay: identificativo per chiedere i dettagli
+    recensioni: int = 0         # del venditore
+    stelle: float = 0.0         # del venditore, da 0 a 5; 0 anche se nessuno lo ha votato
+    id_api: str = ""            # identificativo per chiedere i dettagli: su eBay dell'annuncio, su Subito del venditore
 
     @property
     def titolo_e_modello(self) -> str:
@@ -59,6 +59,11 @@ def normalizza(testo: str | None) -> str:
 def _sostituisci_omografi(parola: re.Match) -> str:
     testo = parola.group()
     return testo.translate(OMOGRAFI) if re.search(r"[A-Za-z]", testo) else testo
+
+
+def stelle_da_percentuale(positivi: float) -> float:
+    """Porta la percentuale di giudizi positivi di eBay sulla scala delle stelle: 90% vale 4,5."""
+    return positivi / 20
 
 
 def leggi_prezzo(valore) -> float:

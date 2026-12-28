@@ -227,6 +227,19 @@ def test_ricerca_creata_dalla_pagina(giro, avvisi, pagina):
     assert not any(avvisi.silenziosi[2:])
 
 
+def test_su_subito_il_venditore_si_legge_solo_se_serve(tmp_path, avvisi, pagina, monkeypatch):
+    monkeypatch.setattr(controllo, "pausa", lambda *_: None)
+    subito, letti = SitoFinto("Subito"), []
+    monkeypatch.setattr(subito, "leggi_dettagli", letti.append)
+    subito.annunci = [replace(macbook("s1"), fonte="Subito", descrizione="M3 Pro")]
+    pagina["altre"] = [nuova_ricerca()]
+    Controllo([subito], Stato(tmp_path)).esegui()
+    assert (len(avvisi), len(letti)) == (1, 0)
+    pagina["altre"] = [nuova_ricerca(ricerca="Altra", recensioni_subito=1)]
+    Controllo([subito], Stato(tmp_path)).esegui()
+    assert (len(avvisi), len(letti)) == (1, 1)
+
+
 @pytest.mark.parametrize("fonti, testi, attesi", [
     (["Vinted"], ["a"], 6), (["Vinted", "Subito"], ["a"], 3), (["Vinted", "Subito", "eBay"], ["a", "b", "c"], 2)])
 def test_massimo_di_annunci_gia_online(giro, avvisi, pagina, monkeypatch, fonti, testi, attesi):

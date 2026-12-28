@@ -13,13 +13,15 @@ from collections.abc import Callable, Iterable
 from dataclasses import asdict, dataclass, replace
 from itertools import chain
 
-from .annuncio import Annuncio
+from .annuncio import Annuncio, stelle_da_percentuale
 from .filtri import (RAM_OLTRE_32, Filtro, accessorio_per, anti_truffa, chip_ammesso, cita,
                      descrizione_esclude, descrizione_non_gonfiata, esclude, primo_motivo, richiede,
                      scarta_se, scarta_se_non, solo_su, sopra_prezzo_cita, venditore_affidabile)
 from .parametri import FONTI, Condizione, Parametri, interpreta
 from .schemi_truffa import (ANTI_TRUFFA_BASE, ANTI_TRUFFA_COMPLETO, ANTI_TRUFFA_PS5_VINTED, CONCORSI,
                             LINGUE_OK, TITOLO_VENDE_LA_FOTO, VENDE_LA_FOTO)
+
+PREZZO_ILLIMITATO = 1_000_000   # i siti vogliono comunque un numero
 
 
 @dataclass(frozen=True)
@@ -58,6 +60,17 @@ class Ricerca:
         minimo_vinted = self.parametri.prezzo_min_vinted
         return minimo_vinted if fonte == "Vinted" and minimo_vinted is not None else self.parametri.prezzo_min
 
+    @property
+    def massimo(self) -> int:
+        return PREZZO_ILLIMITATO if self.parametri.prezzo_max is None else self.parametri.prezzo_max
+
+    def venditore_minimo(self, fonte: str) -> tuple[int, float]:
+        """Recensioni e stelle che deve avere il venditore; (0, 0) se non va controllato."""
+        parametri = self.parametri
+        return {"Vinted": (parametri.recensioni_vinted, parametri.stelle_vinted),
+                "Subito": (parametri.recensioni_subito, parametri.stelle_subito),
+                "eBay": (parametri.recensioni_ebay, stelle_da_percentuale(parametri.positivi_ebay))}[fonte]
+
     def regole_attive(self, fonte: str) -> list[Regola]:
         ignorate = {*self.parametri.regole_spente, *self.parametri.regole_eliminate}
         return [regola for regola in self.regole if fonte in regola.fonti and regola.id not in ignorate]
@@ -84,18 +97,17 @@ class Ricerca:
 
     def motivo_titolo(self, annuncio: Annuncio) -> str | None:
         """Perché titolo o prezzo non vanno bene, oppure None."""
-        if not self.minimo_su(annuncio.fonte) <= annuncio.prezzo <= self.parametri.prezzo_max:
+        if not self.minimo_su(annuncio.fonte) <= annuncio.prezzo <= self.massimo:
             return "prezzo fuori dai limiti"
         filtri = chain.from_iterable(regola.titolo for regola in self.regole_attive(annuncio.fonte))
         return primo_motivo((*filtri, *self._aggiunti_titolo()), annuncio)
 
     def motivo_descrizione(self, annuncio: Annuncio) -> str | None:
         """Perché descrizione o venditore non vanno bene, oppure None."""
-        venditore = venditore_affidabile(self.parametri.recensioni_vinted, self.parametri.stelle_vinted)
+        venditore = venditore_affidabile(*self.venditore_minimo(annuncio.fonte))
         # il venditore viene prima perché è un controllo immediato, mentre altri filtri traducono il testo
         filtri = chain.from_iterable(regola.descrizione for regola in self.regole_attive(annuncio.fonte))
-        return primo_motivo((solo_su("Vinted", venditore), *self._aggiunti_descrizione(), *filtri),
-                            annuncio)
+        return primo_motivo((venditore, *self._aggiunti_descrizione(), *filtri), annuncio)
 
     def chiave(self, annuncio: Annuncio) -> int | str:
         """Come si ricorda un annuncio già visto.

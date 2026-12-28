@@ -45,10 +45,14 @@ class Condizione:
 class Parametri:
     """I nomi dei campi sono anche quelli delle colonne della tabella."""
     prezzo_min: int
-    prezzo_max: int
+    prezzo_max: int | None                 # None = nessun limite
     prezzo_min_vinted: int | None = None   # se diverso da prezzo_min
-    recensioni_vinted: int = 0             # minimo per i venditori di Vinted; 0 = nessun limite
+    recensioni_vinted: int = 0             # minimi per i venditori; 0 = nessun limite
     stelle_vinted: float = 0
+    recensioni_subito: int = 0
+    stelle_subito: float = 0
+    recensioni_ebay: int = 0
+    positivi_ebay: float = 0               # eBay non ha le stelle ma la percentuale di giudizi positivi
     fonti: tuple[str, ...] = FONTI
     requisiti: tuple[Condizione, ...] = ()    # aggiunti a mano; devono valere tutti
     esclusioni: tuple[Condizione, ...] = ()   # aggiunte a mano; basta che ne valga una

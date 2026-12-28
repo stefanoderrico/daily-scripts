@@ -13,17 +13,29 @@ const emit = defineEmits(['creata', 'annullata', 'eliminata'])
 const FONTI = ['Vinted', 'Subito', 'eBay']
 const MASSIMO_TESTI = 3
 
+// I minimi per i venditori: ogni portale ha i suoi, perché dà informazioni diverse.
+const VENDITORI = [
+  { fonte: 'Vinted', recensioni: 'recensioni_vinted', voto: 'stelle_vinted', unita: 'stelle', massimo: 5 },
+  { fonte: 'Subito', recensioni: 'recensioni_subito', voto: 'stelle_subito', unita: 'stelle', massimo: 5 },
+  { fonte: 'eBay', recensioni: 'recensioni_ebay', voto: 'positivi_ebay', unita: '% positivi', massimo: 100 },
+]
+// Nelle ricerche create da qui questi campi possono restare vuoti: nessun limite. Nella tabella il vuoto è 0,
+// tranne per il prezzo massimo, dove è null.
+const LIMITI = ['prezzo_min', 'prezzo_max', ...VENDITORI.flatMap(({ recensioni, voto }) => [recensioni, voto])]
+
 // Valori di partenza di una ricerca nuova. Sono anche i soli campi che si possono cambiare: gli altri il
 // database li rifiuta.
 const INIZIALI = {
   attiva: true, fonti: FONTI, testi: [''], categoria_subito: 'usato', categoria_vinted: null,
-  prezzo_min: 0, prezzo_max: '', prezzo_min_vinted: null, recensioni_vinted: 6, stelle_vinted: 4.5,
+  ...Object.fromEntries(LIMITI.map((campo) => [campo, ''])), prezzo_min_vinted: null,
   requisiti: [], esclusioni: [], traduzione: false, traduzione_requisiti: false,
   regole_spente: [], regole_eliminate: [],
 }
 // Copia anche gli elenchi, che altrimenti sarebbero in comune fra i valori salvati e quelli nel modulo.
-const copia = (riga) =>
-  JSON.parse(JSON.stringify(Object.fromEntries(Object.keys(INIZIALI).map((campo) => [campo, riga[campo]]))))
+function copia(riga) {
+  const valore = (campo) => (riga.testi && LIMITI.includes(campo) ? riga[campo] || '' : riga[campo])
+  return JSON.parse(JSON.stringify(Object.fromEntries(Object.keys(INIZIALI).map((campo) => [campo, valore(campo)]))))
+}
 
 const nuova = !props.ricerca
 const nome = ref(props.ricerca?.ricerca ?? '')
@@ -49,10 +61,11 @@ const riassunto = computed(() => {
   const { attiva, fonti, prezzo_min, prezzo_max, regole_spente } = valori.value
   if (!attiva) return 'Spenta, nessun avviso'
   if (!fonti.length) return 'Nessun portale, nessun avviso'
+  const daMinimo = prezzo_min ? `da ${prezzo_min} €` : 'Qualsiasi prezzo'
   const totale = regoleVisibili.value.length
   const accese = regoleVisibili.value.filter(({ id }) => !regole_spente.includes(id)).length
   return [
-    `${prezzo_min}–${prezzo_max} €`,
+    prezzo_max ? `${prezzo_min || 0}–${prezzo_max} €` : daMinimo,
     fonti.length < FONTI.length && fonti.join(' e '),
     accese === totale ? `${accese} filtri accesi` : `${accese} filtri accesi su ${totale}`,
     filtriMiei.value && `${filtriMiei.value} ${filtriMiei.value === 1 ? 'tuo' : 'tuoi'}`,
@@ -64,6 +77,7 @@ async function salva() {
   errore.value = ''
   const testi = valori.value.testi?.map((testo) => testo.trim()).filter(Boolean) ?? null
   const riga = { ...valori.value, testi }
+  for (const campo of LIMITI) if (riga[campo] === '') riga[campo] = campo === 'prezzo_max' ? null : 0
   const tabella = supabase.from('parametri')
   const richiesta = nuova ? tabella.insert({ ...riga, ricerca: nome.value.trim() })
     : tabella.update(riga).eq('ricerca', nome.value)
@@ -200,19 +214,36 @@ function ripristina(id) {
         <div class="coppia">
           <label>Minimo (€)
             <input v-model.number="valori.prezzo_min" type="number" inputmode="numeric" min="0"
-                   :max="valori.prezzo_max" required>
+                   :max="valori.prezzo_max" :required="!valori.testi" placeholder="Nessun limite">
           </label>
           <label>Massimo (€)
-            <input v-model.number="valori.prezzo_max" type="number" inputmode="numeric" min="1" max="100000" required>
+            <input v-model.number="valori.prezzo_max" type="number" inputmode="numeric" min="1" max="100000"
+                   :required="!valori.testi" placeholder="Nessun limite">
           </label>
         </div>
-        <label v-if="suVinted">Minimo su Vinted (€)
+        <label v-if="suVinted && !valori.testi">Minimo su Vinted (€)
           <input :value="valori.prezzo_min_vinted" type="number" inputmode="numeric" min="0" :max="valori.prezzo_max"
                  :placeholder="`${valori.prezzo_min}, come sopra`" @input="cambiaMinimoVinted">
         </label>
       </section>
 
-      <section v-if="suVinted">
+      <section v-if="valori.testi && valori.fonti.length">
+        <h3>Venditori</h3>
+        <p class="nota">Valori minimi. Dove lasci vuoto, il venditore non viene controllato.</p>
+        <template v-for="{ fonte, recensioni, voto, unita, massimo } in VENDITORI" :key="fonte">
+          <div v-if="valori.fonti.includes(fonte)" class="coppia">
+            <label>{{ fonte }}: recensioni
+              <input v-model.number="valori[recensioni]" type="number" inputmode="numeric" min="0" max="100000"
+                     placeholder="Nessun limite">
+            </label>
+            <label>{{ fonte }}: {{ unita }}
+              <input v-model.number="valori[voto]" type="number" inputmode="decimal" min="0" :max="massimo" step="0.1"
+                     placeholder="Nessun limite">
+            </label>
+          </div>
+        </template>
+      </section>
+      <section v-else-if="suVinted">
         <h3>Venditori su Vinted</h3>
         <div class="coppia">
           <label>Recensioni minime
