@@ -10,10 +10,14 @@ create table public.parametri (
     posizione         smallint not null default 100,   -- ordine nella pagina
     attiva            boolean not null default true,
     prezzo_min        integer not null check (prezzo_min >= 0),
-    prezzo_max        integer not null,
+    prezzo_max        integer,                         -- null = nessun limite
     prezzo_min_vinted integer check (prezzo_min_vinted between 0 and prezzo_max),
     recensioni_vinted integer not null default 0 check (recensioni_vinted >= 0),
     stelle_vinted     numeric(2, 1) not null default 0 check (stelle_vinted between 0 and 5),
+    recensioni_subito integer not null default 0 check (recensioni_subito >= 0),
+    stelle_subito     numeric(2, 1) not null default 0 check (stelle_subito between 0 and 5),
+    recensioni_ebay   integer not null default 0 check (recensioni_ebay >= 0),
+    positivi_ebay     numeric(4, 1) not null default 0 check (positivi_ebay between 0 and 100),
     fonti             text[] not null default '{Vinted,Subito,eBay}' check (fonti <@ '{Vinted,Subito,eBay}'),
     -- requisiti ed esclusioni: elenco di {"dove": "titolo" | "descrizione" | "ovunque", "blocchi": [[["…"]]],
     -- "nome": "…"}, con il nome facoltativo; i blocchi sono spiegati in monitor/parametri.py
@@ -38,13 +42,15 @@ create table public.parametri (
 alter table public.parametri enable row level security;
 
 grant select on public.parametri to anon, authenticated;
-grant update (attiva, prezzo_min, prezzo_max, prezzo_min_vinted, recensioni_vinted, stelle_vinted, fonti,
-              requisiti, esclusioni, traduzione, traduzione_requisiti, regole_spente, regole_eliminate, testi,
-              categoria_subito, categoria_vinted)
+grant update (attiva, prezzo_min, prezzo_max, prezzo_min_vinted, recensioni_vinted, stelle_vinted,
+              recensioni_subito, stelle_subito, recensioni_ebay, positivi_ebay, fonti, requisiti, esclusioni,
+              traduzione, traduzione_requisiti, regole_spente, regole_eliminate, testi, categoria_subito,
+              categoria_vinted)
     on public.parametri to authenticated;
-grant insert (ricerca, attiva, prezzo_min, prezzo_max, prezzo_min_vinted, recensioni_vinted, stelle_vinted, fonti,
-              requisiti, esclusioni, traduzione, traduzione_requisiti, regole_spente, regole_eliminate, testi,
-              categoria_subito, categoria_vinted)
+grant insert (ricerca, attiva, prezzo_min, prezzo_max, prezzo_min_vinted, recensioni_vinted, stelle_vinted,
+              recensioni_subito, stelle_subito, recensioni_ebay, positivi_ebay, fonti, requisiti, esclusioni,
+              traduzione, traduzione_requisiti, regole_spente, regole_eliminate, testi, categoria_subito,
+              categoria_vinted)
     on public.parametri to authenticated;
 grant delete on public.parametri to authenticated;
 

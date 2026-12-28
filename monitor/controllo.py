@@ -135,7 +135,7 @@ class Controllo:
         motivo = ricerca.motivo_titolo(annuncio)
         if motivo is None:
             # La descrizione si scarica solo ora, per i pochi annunci con titolo e prezzo giusti.
-            if not self._leggi_dettagli(annuncio, fonte):
+            if not self._leggi_dettagli(annuncio, ricerca, fonte):
                 return False
             motivo = ricerca.motivo_descrizione(annuncio)
             riga = (f"{ricerca.nome} ({fonte.nome}): {annuncio.prezzo:.0f} € – "
@@ -173,13 +173,14 @@ class Controllo:
         return segnalati
 
     @staticmethod
-    def _leggi_dettagli(annuncio: Annuncio, fonte: Fonte) -> bool:
-        if annuncio.descrizione is not None:
+    def _leggi_dettagli(annuncio: Annuncio, ricerca: Ricerca, fonte: Fonte) -> bool:
+        # Subito dà subito la descrizione: lì manca solo il venditore, da leggere se la ricerca lo controlla
+        if annuncio.descrizione is not None and not any(ricerca.venditore_minimo(fonte.nome)):
             return True
         try:
             fonte.leggi_dettagli(annuncio)
         except Exception as errore:
-            log.warning("Descrizione non letta, riprovo al prossimo giro: %s – %s", annuncio.url, errore)
+            log.warning("Dettagli non letti, riprovo al prossimo giro: %s – %s", annuncio.url, errore)
             return False
         pausa(1, 3)
         return True

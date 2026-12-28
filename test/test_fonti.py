@@ -52,16 +52,23 @@ def test_vinted_dettagli():
 
 def test_subito():
     voce = {"subject": "PS5 Pro", "body": "Come nuova", "urls": {"default": "https://www.subito.it/x-99.htm"},
-            "features": {"/price": {"values": [{"key": "450"}]}}, "geo": {"town": {"value": "Roma"}}}
+            "features": {"/price": {"values": [{"key": "450"}]}}, "geo": {"town": {"value": "Roma"}},
+            "advertiser": {"userId": "7"}}
     dati = {"props": {"pageProps": {"initialState": {"items": {"originalList": [{"item": voce}, {"item": {}}]}}}}}
     pagina = f'<script id="__NEXT_DATA__" type="application/json">{json.dumps(dati)}</script>'
-    [annuncio] = rispondi(Subito(), pagina).cerca(PS5, "ps5 pro")
+    sito = Subito()
+    [annuncio] = rispondi(sito, pagina).cerca(PS5, "ps5 pro")
     assert (annuncio.id, annuncio.prezzo, annuncio.luogo) == ("s99", 450, "Roma")
     assert annuncio.descrizione == "Come nuova"
+
+    rispondi(sito, {"reputation": {"feedback": {"receivedCount": 16, "overallScore": 0.73}}}).leggi_dettagli(annuncio)
+    assert (annuncio.recensioni, annuncio.stelle) == (16, 3.65)
 
 
 def test_ebay_solo_paesi_ue():
     voci = [{"itemId": f"v1|{n}|0", "title": "PS5 Pro", "price": {"value": "400.00"},
-             "itemLocation": {"country": paese}} for n, paese in enumerate(["IT", "US"])]
+             "itemLocation": {"country": paese},
+             "seller": {"feedbackScore": 32, "feedbackPercentage": "98.0"}} for n, paese in enumerate(["IT", "US"])]
     [annuncio] = rispondi(Ebay(), {"access_token": "x", "itemSummaries": voci}).cerca(PS5, "ps5 pro")
     assert (annuncio.id, annuncio.id_api, annuncio.luogo) == ("e0", "v1|0|0", "IT")
+    assert (annuncio.recensioni, annuncio.stelle) == (32, 4.9)

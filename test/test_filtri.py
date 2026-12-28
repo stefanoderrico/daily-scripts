@@ -8,7 +8,7 @@ import pytest
 from monitor import filtri
 from monitor.__main__ import FILE_REGOLE
 from monitor.annuncio import Annuncio, normalizza
-from monitor.parametri import Condizione, Parametri, interpreta
+from monitor.parametri import FONTI, Condizione, Parametri, interpreta
 from monitor.ricerche import IPAD, MACBOOK, PS5, REGOLE_GENERICHE, RICERCHE, crea_ricerche, elenco_regole
 
 
@@ -236,3 +236,15 @@ def test_elenco_delle_regole_per_la_pagina():
         assert len({regola.id for regola in ricerca.regole}) == len(ricerca.regole)
     assert json.loads(FILE_REGOLE.read_text(encoding="utf-8")) == elenco_regole(), \
         "elenco non aggiornato: esegui python -m monitor --regole"
+
+
+@pytest.mark.parametrize("fonte, soglie", [
+    ("Vinted", {"recensioni_vinted": 6}), ("Vinted", {"stelle_vinted": 4.6}),
+    ("Subito", {"recensioni_subito": 6}), ("Subito", {"stelle_subito": 4.6}),
+    ("eBay", {"recensioni_ebay": 6}), ("eBay", {"positivi_ebay": 92}),
+])
+def test_ogni_portale_ha_le_sue_soglie_sul_venditore(fonte, soglie):
+    ricerca = replace(PS5, parametri=Parametri(prezzo_min=0, prezzo_max=None, **soglie), regole=())
+    esiti = {altra: motivo(ricerca, "PS5 Pro", fonte=altra, recensioni=5, stelle=4.5) for altra in FONTI}
+    assert [altra for altra, esito in esiti.items() if esito] == [fonte]
+    assert motivo(ricerca, "PS5 Pro", prezzo=9000, fonte=fonte, recensioni=6, stelle=4.6) is None

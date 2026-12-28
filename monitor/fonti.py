@@ -17,7 +17,7 @@ from urllib.parse import quote
 
 from curl_cffi import requests
 
-from .annuncio import Annuncio, leggi_prezzo, normalizza
+from .annuncio import Annuncio, leggi_prezzo, normalizza, stelle_da_percentuale
 from .ricerche import Ricerca
 
 log = logging.getLogger(__name__)
@@ -66,7 +66,7 @@ class Vinted(Fonte):
 
     def cerca(self, ricerca: Ricerca, testo: str) -> list[Annuncio]:
         parametri = {"search_text": testo, "order": "newest_first",
-                     "price_from": ricerca.minimo_su(self.nome), "price_to": ricerca.parametri.prezzo_max}
+                     "price_from": ricerca.minimo_su(self.nome), "price_to": ricerca.massimo}
         if ricerca.categoria_vinted:
             parametri["catalog[]"] = ricerca.categoria_vinted
 
@@ -121,13 +121,14 @@ class Vinted(Fonte):
 
 
 class Subito(Fonte):
-    """Subito mette già le descrizioni nei risultati, quindi leggi_dettagli() non serve."""
+    """Subito mette già le descrizioni nei risultati: leggi_dettagli() serve solo per le recensioni."""
     nome = "Subito"
     SITO = "https://www.subito.it/annunci-italia/vendita"
+    VENDITORI = "https://hades.subito.it/v1/trust/profiles/profile/sdrn:subito:user:"
     DATI = re.compile(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', re.S)
 
     def cerca(self, ricerca: Ricerca, testo: str) -> list[Annuncio]:
-        parametri = {"q": testo, "ps": ricerca.minimo_su(self.nome), "pe": ricerca.parametri.prezzo_max,
+        parametri = {"q": testo, "ps": ricerca.minimo_su(self.nome), "pe": ricerca.massimo,
                      "order": "datedesc"}
         risposta = self.sessione.get(f"{self.SITO}/{ricerca.categoria_subito}/", params=parametri,
                                      timeout=TIMEOUT)
@@ -155,7 +156,15 @@ class Subito(Fonte):
             url=url,
             luogo=(zona.get("town") or zona.get("city") or {}).get("value", ""),
             descrizione=normalizza(voce.get("body")),
+            id_api=(voce.get("advertiser") or {}).get("userId", ""),
         )
+
+    def leggi_dettagli(self, annuncio: Annuncio) -> None:
+        risposta = self.sessione.get(self.VENDITORI + annuncio.id_api, timeout=TIMEOUT)
+        risposta.raise_for_status()
+        giudizi = risposta.json()["reputation"]["feedback"]
+        annuncio.recensioni = giudizi["receivedCount"]
+        annuncio.stelle = round(giudizi["overallScore"] * 5, 2)   # come Vinted, una media da 0 a 1
 
 
 class Ebay(Fonte):
@@ -176,7 +185,7 @@ class Ebay(Fonte):
         return bool(os.getenv("EBAY_CLIENT_ID") and os.getenv("EBAY_CLIENT_SECRET"))
 
     def cerca(self, ricerca: Ricerca, testo: str) -> list[Annuncio]:
-        filtro = (f"price:[{ricerca.minimo_su(self.nome)}..{ricerca.parametri.prezzo_max}],priceCurrency:EUR,"
+        filtro = (f"price:[{ricerca.minimo_su(self.nome)}..{ricerca.massimo}],priceCurrency:EUR,"
                   f"buyingOptions:{{FIXED_PRICE}},conditionIds:{{{self.CONDIZIONI}}},deliveryCountry:IT")
         dati = self._chiedi("item_summary/search",
                             {"q": testo, "sort": "newlyListed", "limit": 100, "filter": filtro})
@@ -187,6 +196,7 @@ class Ebay(Fonte):
     def _crea_annuncio(cls, voce: dict) -> Annuncio:
         numero = voce.get("legacyItemId") or voce["itemId"].split("|")[1]
         luogo = voce["itemLocation"]
+        venditore = voce.get("seller") or {}
         return Annuncio(
             id=f"e{numero}",
             fonte=cls.nome,
@@ -194,6 +204,8 @@ class Ebay(Fonte):
             prezzo=leggi_prezzo((voce.get("price") or {}).get("value")),
             url=f"https://www.ebay.it/itm/{numero}",
             luogo=luogo.get("city") or luogo["country"],
+            recensioni=int(venditore.get("feedbackScore") or 0),
+            stelle=stelle_da_percentuale(float(venditore.get("feedbackPercentage") or 0)),
             id_api=voce["itemId"],
         )
 
