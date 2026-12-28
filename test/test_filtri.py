@@ -127,7 +127,7 @@ def test_condizioni_dalla_pagina(dove, blocchi, titolo, descrizione, scartato):
 def test_condizioni_salvate_prima_dei_blocchi():
     riga = {"ricerca": "PS5 Pro", "prezzo_min": 0, "prezzo_max": 1,
             "requisiti": [{"dove": "titolo", "parole": ["a", "b"], "nome": "x"}],
-            "esclusioni": [{"dove": "titolo", "parole": ["a", "b"], "in_ordine": False},
+            "esclusioni": [{"id": "x", "dove": "titolo", "parole": ["a", "b"], "in_ordine": False},
                            {"dove": "titolo", "parole": ["a", "b"], "in_ordine": True}]}
     parametri = interpreta([riga])["PS5 Pro"]
     assert parametri.requisiti == (Condizione("titolo", [[["a", "b"]]], "x"),)
@@ -155,7 +155,7 @@ def test_regola_spenta(ricerca, regola, titolo, campi):
 ])
 def test_condizioni_nella_traduzione(monkeypatch, campo, dove, scartato, scartato_senza_servizio):
     condizione = Condizione(dove, [[["guasta"]]])
-    spenta = replace(PS5, parametri=replace(PS5.parametri, **{campo: (condizione,)}))
+    spenta = replace(PS5, parametri=replace(PS5.parametri, **{"esclusioni": (), campo: (condizione,)}))
     accesa = replace(spenta, parametri=replace(spenta.parametri, traduzione=True, traduzione_requisiti=True))
     annuncio = {"titolo": "PS5 Pro defekt", "descrizione": "defekt"}
 
@@ -195,7 +195,8 @@ def test_condizioni_obbligatorie_valgono_tutte():
     ("Nintendo Switch", "Pagamento con bonifico", False),
 ])
 def test_filtri_delle_ricerche_create_dalla_pagina(titolo, descrizione, passa):
-    ricerca = replace(PS5, parametri=Parametri(prezzo_min=0, prezzo_max=1000), regole=REGOLE_GENERICHE)
+    ricerca = replace(PS5, parametri=replace(PS5.parametri, prezzo_min=0, prezzo_min_vinted=None),
+                      regole=REGOLE_GENERICHE)
     assert (motivo(ricerca, titolo, descrizione=descrizione) is None) is passa
 
 

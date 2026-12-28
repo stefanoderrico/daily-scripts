@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import Accesso from './Accesso.vue'
+import Predefiniti from './Predefiniti.vue'
 import SchedaRicerca from './SchedaRicerca.vue'
 import StatoMonitor from './StatoMonitor.vue'
 import { supabase } from './supabase.js'
@@ -8,7 +9,9 @@ import { supabase } from './supabase.js'
 const MASSIMO_CREATE = 6 // ogni ricerca allunga il controllo, che deve finire in un paio di minuti
 
 const utente = ref(undefined) // undefined: non si sa ancora; null: accesso non fatto
+const MODELLO = 'Filtri predefiniti' // la riga della tabella con i filtri delle ricerche nuove
 const ricerche = ref([])
+const modello = ref(null)
 const errore = ref('')
 const esito = ref('')
 const staCreando = ref(false)
@@ -25,7 +28,10 @@ async function carica() {
   errore.value = ''
   const { data, error } = await supabase.from('parametri').select().order('posizione').order('ricerca')
   if (error) errore.value = 'Non riesco a leggere i parametri. Controlla la connessione e riprova.'
-  else ricerche.value = data
+  else {
+    modello.value = data.find(({ ricerca }) => ricerca === MODELLO)
+    ricerche.value = data.filter(({ ricerca }) => ricerca !== MODELLO)
+  }
 }
 
 function aggiungi(ricerca) {
@@ -57,9 +63,10 @@ watch(utente, (id) => id && carica())
       <p v-if="errore" class="errore" role="alert">
         {{ errore }} <button class="testuale" @click="carica">Riprova</button>
       </p>
-      <SchedaRicerca v-for="ricerca in ricerche" :key="ricerca.ricerca" :ricerca="ricerca" @eliminata="togli" />
+      <SchedaRicerca v-for="ricerca in ricerche" :key="ricerca.ricerca" :ricerca="ricerca" :modello="modello"
+                     @eliminata="togli" />
 
-      <SchedaRicerca v-if="staCreando" @creata="aggiungi" @annullata="staCreando = false" />
+      <SchedaRicerca v-if="staCreando" :modello="modello" @creata="aggiungi" @annullata="staCreando = false" />
       <template v-else-if="ricerche.length">
         <p v-if="esito" class="esito" role="status">{{ esito }}</p>
         <button v-if="create < MASSIMO_CREATE" class="secondario" @click="staCreando = true; esito = ''">
@@ -67,6 +74,7 @@ watch(utente, (id) => id && carica())
         </button>
         <p v-else class="nota">Puoi creare al massimo {{ MASSIMO_CREATE }} ricerche: per farne un’altra eliminane una.</p>
       </template>
+      <Predefiniti v-if="modello" :modello="modello" @salvati="carica" />
     </template>
   </main>
 </template>

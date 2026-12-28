@@ -16,32 +16,6 @@
       "condizione": null
     },
     {
-      "id": "cerco",
-      "nome": "Niente annunci di chi cerca",
-      "spiegazione": "Scarta chi scrive “cerco” o “compro”.",
-      "dove": [
-        "Titolo",
-        "Modello (Vinted)"
-      ],
-      "fonti": [
-        "Vinted",
-        "Subito",
-        "eBay"
-      ],
-      "condizione": {
-        "dove": "titolo",
-        "blocchi": [
-          [
-            [
-              "cerco",
-              "compro"
-            ]
-          ]
-        ],
-        "nome": "Niente annunci di chi cerca"
-      }
-    },
-    {
       "id": "misure",
       "nome": "Niente 13, 14 e 15 pollici",
       "spiegazione": "Scarta gli schermi diversi dal 16 pollici, riconosciuti dalla misura o da codici come A2442.",
@@ -139,32 +113,6 @@
       "condizione": null
     },
     {
-      "id": "cerco",
-      "nome": "Niente annunci di chi cerca",
-      "spiegazione": "Scarta chi scrive “cerco” o “compro”.",
-      "dove": [
-        "Titolo",
-        "Modello (Vinted)"
-      ],
-      "fonti": [
-        "Vinted",
-        "Subito",
-        "eBay"
-      ],
-      "condizione": {
-        "dove": "titolo",
-        "blocchi": [
-          [
-            [
-              "cerco",
-              "compro"
-            ]
-          ]
-        ],
-        "nome": "Niente annunci di chi cerca"
-      }
-    },
-    {
       "id": "air_mini",
       "nome": "Niente iPad Air e mini",
       "spiegazione": "Scarta gli annunci con “Air” o “mini”.",
@@ -255,32 +203,6 @@
       "condizione": null
     },
     {
-      "id": "cerco",
-      "nome": "Niente annunci di chi cerca",
-      "spiegazione": "Scarta chi scrive “cerco” o “compro”.",
-      "dove": [
-        "Titolo",
-        "Modello (Vinted)"
-      ],
-      "fonti": [
-        "Vinted",
-        "Subito",
-        "eBay"
-      ],
-      "condizione": {
-        "dove": "titolo",
-        "blocchi": [
-          [
-            [
-              "cerco",
-              "compro"
-            ]
-          ]
-        ],
-        "nome": "Niente annunci di chi cerca"
-      }
-    },
-    {
       "id": "altri_modelli",
       "nome": "Niente PS4, Slim, Portal e VR",
       "spiegazione": "Scarta gli annunci che nominano altri prodotti PlayStation.",
@@ -311,67 +233,6 @@
           ]
         ],
         "nome": "Niente PS4, Slim, Portal e VR"
-      }
-    },
-    {
-      "id": "scatola",
-      "nome": "Niente scatole vuote",
-      "spiegazione": "Scarta “solo scatola”, “scatola vuota” e simili.",
-      "dove": [
-        "Titolo",
-        "Modello (Vinted)"
-      ],
-      "fonti": [
-        "Vinted",
-        "Subito",
-        "eBay"
-      ],
-      "condizione": {
-        "dove": "titolo",
-        "blocchi": [
-          [
-            [
-              "solo scatola",
-              "scatola vuota",
-              "box vuoto",
-              "box vuota"
-            ]
-          ]
-        ],
-        "nome": "Niente scatole vuote"
-      }
-    },
-    {
-      "id": "guaste",
-      "nome": "Niente prodotti guasti",
-      "spiegazione": "Scarta “per pezzi”, “non funzionante”, “guasto”, “rotto” e “difettoso”.",
-      "dove": [
-        "Titolo",
-        "Modello (Vinted)"
-      ],
-      "fonti": [
-        "Vinted",
-        "Subito",
-        "eBay"
-      ],
-      "condizione": {
-        "dove": "titolo",
-        "blocchi": [
-          [
-            [
-              "per pezzi",
-              "per ricambi",
-              "non funzionante",
-              "guasto",
-              "guasta",
-              "rotto",
-              "rotta",
-              "difettoso",
-              "difettosa"
-            ]
-          ]
-        ],
-        "nome": "Niente prodotti guasti"
       }
     },
     {
@@ -431,93 +292,6 @@
     }
   ],
   "*": [
-    {
-      "id": "cerco",
-      "nome": "Niente annunci di chi cerca",
-      "spiegazione": "Scarta chi scrive “cerco” o “compro”.",
-      "dove": [
-        "Titolo",
-        "Modello (Vinted)"
-      ],
-      "fonti": [
-        "Vinted",
-        "Subito",
-        "eBay"
-      ],
-      "condizione": {
-        "dove": "titolo",
-        "blocchi": [
-          [
-            [
-              "cerco",
-              "compro"
-            ]
-          ]
-        ],
-        "nome": "Niente annunci di chi cerca"
-      }
-    },
-    {
-      "id": "scatola",
-      "nome": "Niente scatole vuote",
-      "spiegazione": "Scarta “solo scatola”, “scatola vuota” e simili.",
-      "dove": [
-        "Titolo",
-        "Modello (Vinted)"
-      ],
-      "fonti": [
-        "Vinted",
-        "Subito",
-        "eBay"
-      ],
-      "condizione": {
-        "dove": "titolo",
-        "blocchi": [
-          [
-            [
-              "solo scatola",
-              "scatola vuota",
-              "box vuoto",
-              "box vuota"
-            ]
-          ]
-        ],
-        "nome": "Niente scatole vuote"
-      }
-    },
-    {
-      "id": "guaste",
-      "nome": "Niente prodotti guasti",
-      "spiegazione": "Scarta “per pezzi”, “non funzionante”, “guasto”, “rotto” e “difettoso”.",
-      "dove": [
-        "Titolo",
-        "Modello (Vinted)"
-      ],
-      "fonti": [
-        "Vinted",
-        "Subito",
-        "eBay"
-      ],
-      "condizione": {
-        "dove": "titolo",
-        "blocchi": [
-          [
-            [
-              "per pezzi",
-              "per ricambi",
-              "non funzionante",
-              "guasto",
-              "guasta",
-              "rotto",
-              "rotta",
-              "difettoso",
-              "difettosa"
-            ]
-          ]
-        ],
-        "nome": "Niente prodotti guasti"
-      }
-    },
     {
       "id": "descrizione_gonfiata",
       "nome": "Niente descrizioni sospette",

@@ -1,13 +1,14 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import categorie from './categorie.json'
 import Condizioni from './Condizioni.vue'
 import ModuloCondizione from './ModuloCondizione.vue'
+import { TIPI, aggiorna } from './condizioni.js'
 import regoleDiOgniRicerca from './regole.json' // generato da "python -m monitor --regole"
 import { supabase } from './supabase.js'
 
-// Senza "ricerca" la scheda serve a crearne una nuova.
-const props = defineProps({ ricerca: { type: Object, default: null } })
+// Senza "ricerca" la scheda serve a crearne una nuova. "modello" contiene i filtri predefiniti.
+const props = defineProps({ ricerca: { type: Object, default: null }, modello: { type: Object, required: true } })
 const emit = defineEmits(['creata', 'annullata', 'eliminata'])
 
 const FONTI = ['Vinted', 'Subito', 'eBay']
@@ -41,7 +42,8 @@ const nuova = !props.ricerca
 const nome = ref(props.ricerca?.ricerca ?? '')
 const regole = regoleDiOgniRicerca[nome.value] ?? regoleDiOgniRicerca['*']
 
-const salvati = ref(copia(props.ricerca ?? INIZIALI))
+const { requisiti, esclusioni, regole_eliminate } = props.modello
+const salvati = ref(copia(props.ricerca ?? { ...INIZIALI, requisiti, esclusioni, regole_eliminate }))
 const valori = ref(copia(salvati.value)) // quelli nel modulo, finché non si salva
 const modificata = computed(() => JSON.stringify(valori.value) !== JSON.stringify(salvati.value))
 const aperta = ref(nuova)
@@ -51,24 +53,30 @@ const esito = ref('')
 const errore = ref('')
 const inCorso = ref(false)
 
+// Un filtro predefinito appena modificato cambia anche qui, senza perdere le altre modifiche non salvate.
+watch(() => props.modello, (modello) => {
+  for (const riga of [salvati.value, valori.value]) {
+    for (const tipo of TIPI) riga[tipo] = aggiorna(riga[tipo], modello[tipo])
+  }
+})
+
 const suVinted = computed(() => valori.value.fonti.includes('Vinted'))
 const regoleVisibili = computed(() => regole.filter(({ id }) => !valori.value.regole_eliminate.includes(id)))
 const regoleEliminate = computed(() => regole.filter(({ id }) => valori.value.regole_eliminate.includes(id)))
 
-const filtriMiei = computed(() => valori.value.requisiti.length + valori.value.esclusioni.length)
+const condizioni = computed(() => valori.value.requisiti.length + valori.value.esclusioni.length)
 
 const riassunto = computed(() => {
   const { attiva, fonti, prezzo_min, prezzo_max, regole_spente } = valori.value
   if (!attiva) return 'Spenta, nessun avviso'
   if (!fonti.length) return 'Nessun portale, nessun avviso'
   const daMinimo = prezzo_min ? `da ${prezzo_min} €` : 'Qualsiasi prezzo'
-  const totale = regoleVisibili.value.length
-  const accese = regoleVisibili.value.filter(({ id }) => !regole_spente.includes(id)).length
+  const totale = regoleVisibili.value.length + condizioni.value
+  const accesi = totale - regoleVisibili.value.filter(({ id }) => regole_spente.includes(id)).length
   return [
     prezzo_max ? `${prezzo_min || 0}–${prezzo_max} €` : daMinimo,
     fonti.length < FONTI.length && fonti.join(' e '),
-    accese === totale ? `${accese} filtri accesi` : `${accese} filtri accesi su ${totale}`,
-    filtriMiei.value && `${filtriMiei.value} ${filtriMiei.value === 1 ? 'tuo' : 'tuoi'}`,
+    accesi === totale ? `${accesi} filtri accesi` : `${accesi} filtri accesi su ${totale}`,
   ].filter(Boolean).join(' · ')
 })
 
@@ -259,7 +267,7 @@ function ripristina(id) {
       </section>
 
       <section>
-        <h3>Filtri predefiniti</h3>
+        <h3>Filtri integrati</h3>
         <ul class="elenco">
           <li v-for="regola in regoleVisibili" :key="regola.id">
             <label class="riga">
@@ -303,12 +311,12 @@ function ripristina(id) {
 
       <section>
         <h3>Filtri obbligatori</h3>
-        <Condizioni v-model="valori.requisiti" tipo="requisiti" />
+        <Condizioni v-model="valori.requisiti" tipo="requisiti" :predefinite="modello.requisiti" />
       </section>
 
       <section>
         <h3>Filtri di esclusione</h3>
-        <Condizioni v-model="valori.esclusioni" tipo="esclusioni" />
+        <Condizioni v-model="valori.esclusioni" tipo="esclusioni" :predefinite="modello.esclusioni" />
       </section>
 
       <section>
@@ -316,13 +324,13 @@ function ripristina(id) {
           <span>
             <strong>Applica i filtri anche alla traduzione</strong>
             <span class="nota">
-              {{ filtriMiei ? 'Cerca le parole anche nell’annuncio tradotto in italiano.'
+              {{ condizioni ? 'Cerca le parole anche nell’annuncio tradotto in italiano.'
                 : 'Vale per i filtri obbligatori e di esclusione: aggiungine uno per accenderlo.' }}
             </span>
           </span>
-          <input v-model="valori.traduzione" type="checkbox" role="switch" :disabled="!filtriMiei">
+          <input v-model="valori.traduzione" type="checkbox" role="switch" :disabled="!condizioni">
         </label>
-        <div v-if="filtriMiei && valori.traduzione" class="scelte">
+        <div v-if="condizioni && valori.traduzione" class="scelte">
           <label v-for="(testo, tutti) in { false: 'Solo di esclusione', true: 'Tutti i filtri' }" :key="tutti">
             <input v-model="valori.traduzione_requisiti" type="radio" :name="`traduzione-${nome}`"
                    :value="tutti === 'true'"> {{ testo }}

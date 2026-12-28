@@ -41,6 +41,9 @@ cerca → già visto? → filtri su titolo e prezzo → scarica la descrizione �
 - **Vedere, spegnere o eliminare un filtro:** dalla pagina web, che elenca le regole di ogni ricerca. Quelle
   eliminate restano nel codice e si possono ripristinare. Le regole più semplici, create con `scarta_parole`, si
   possono anche modificare: la versione nuova si aggiunge ai filtri di esclusione, l'originale resta ripristinabile.
+- **Filtri predefiniti:** hanno una scheda a parte nella pagina web e ogni ricerca nuova parte con una loro copia.
+  Se ne modifichi uno cambia anche nelle ricerche che lo usano; se lo elimini, lì resta. Una copia modificata
+  dentro una ricerca si stacca e vale solo lì.
 - **Aggiungere filtri obbligatori o di esclusione:** dalla pagina web, sul titolo, sulla descrizione o su entrambi.
   Un filtro è fatto di blocchi, tutti da trovare (AND). Ogni blocco è una parola, con eventuali alternative (OR),
   oppure una sequenza di parole vicine: `[senza → cavi / caricatore] e [ritiro / a mano]`. I filtri di esclusione
