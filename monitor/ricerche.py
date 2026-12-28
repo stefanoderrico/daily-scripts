@@ -133,7 +133,7 @@ OVUNQUE = (*TITOLO, "Descrizione")
 
 
 def scarta_parole(id: str, nome: str, spiegazione: str, parole: list[str]) -> Regola:
-    """Una regola che scarta i titoli con una di queste parole o frasi.
+    """Una regola che scarta i titoli con una di queste parole o frasi, per un solo prodotto.
 
     È scritta come i filtri aggiunti dalla pagina web, che quindi può modificarla: aggiunge la versione
     modificata a quelli dell'utente e segna questa come eliminata. Così l'originale si può sempre ripristinare.
@@ -142,27 +142,12 @@ def scarta_parole(id: str, nome: str, spiegazione: str, parole: list[str]) -> Re
     return Regola(id, nome, spiegazione, dove=TITOLO, titolo=(scarta_se(condizione),), condizione=condizione)
 
 
-CERCA_INVECE_DI_VENDERE = scarta_parole(
-    id="cerco",
-    nome="Niente annunci di chi cerca",
-    spiegazione="Scarta chi scrive “cerco” o “compro”.",
-    parole=["cerco", "compro"],
-)
-
-SCATOLE_VUOTE = scarta_parole(
-    id="scatola",
-    nome="Niente scatole vuote",
-    spiegazione="Scarta “solo scatola”, “scatola vuota” e simili.",
-    parole=["solo scatola", "scatola vuota", "box vuoto", "box vuota"],
-)
-
-GUASTI = scarta_parole(
-    id="guaste",
-    nome="Niente prodotti guasti",
-    spiegazione="Scarta “per pezzi”, “non funzionante”, “guasto”, “rotto” e “difettoso”.",
-    parole=["per pezzi", "per ricambi", "non funzionante", "guasto", "guasta", "rotto", "rotta", "difettoso",
-            "difettosa"],
-)
+# I filtri predefiniti: si modificano dalla pagina web, qui c'è solo il valore di partenza.
+CERCA_INVECE_DI_VENDERE = Condizione("titolo", [[["cerco", "compro"]]], "Niente annunci di chi cerca")
+SCATOLE_VUOTE = Condizione("titolo", [[["solo scatola", "scatola vuota", "box vuoto", "box vuota"]]],
+                           "Niente scatole vuote")
+GUASTI = Condizione("titolo", [[["per pezzi", "per ricambi", "non funzionante", "guasto", "guasta", "rotto",
+                                 "rotta", "difettoso", "difettosa"]]], "Niente prodotti guasti")
 
 DESCRIZIONI_GONFIATE = Regola(
     id="descrizione_gonfiata",
@@ -195,7 +180,7 @@ def niente_truffe(solo_vinted: Iterable[str] = ()) -> Regola:
 
 
 # Vanno bene per qualsiasi prodotto: sono quelle delle ricerche create dalla pagina.
-REGOLE_GENERICHE = (CERCA_INVECE_DI_VENDERE, SCATOLE_VUOTE, GUASTI, DESCRIZIONI_GONFIATE, niente_truffe())
+REGOLE_GENERICHE = (DESCRIZIONI_GONFIATE, niente_truffe())
 
 # I venditori scrivono le misure in molti modi: 14", 14 pollici, 14 pouces, "schermo: 14"…
 POLLICI = r"\s*(\"|”|″|′′|''|pollici|pollic|inch|po\b|pouces?|zoll|pulgadas?|polegadas?)"
@@ -219,7 +204,7 @@ MACBOOK = Ricerca(
     testi=("macbook pro 16",),
     testi_vinted=('macbook pro 16"',),
     categoria_subito="informatica",
-    parametri=Parametri(prezzo_min=250, prezzo_max=1750),
+    parametri=Parametri(prezzo_min=250, prezzo_max=1750, esclusioni=(CERCA_INVECE_DI_VENDERE,)),
     regole=(
         Regola(
             id="modello",
@@ -228,7 +213,6 @@ MACBOOK = Ricerca(
             dove=TITOLO,
             titolo=(richiede(r"mac\s*bo+c?k"),),   # anche "mac book" e "macboock"
         ),
-        CERCA_INVECE_DI_VENDERE,
         Regola(
             id="misure",
             nome="Niente 13, 14 e 15 pollici",
@@ -283,7 +267,8 @@ IPAD = Ricerca(
     chat="TELEGRAM_CHAT_ID_ALTRO",
     testi=("ipad pro",),
     categoria_subito="informatica",
-    parametri=Parametri(prezzo_min=150, prezzo_max=500, recensioni_vinted=6, stelle_vinted=4.5),
+    parametri=Parametri(prezzo_min=150, prezzo_max=500, recensioni_vinted=6, stelle_vinted=4.5,
+                        esclusioni=(CERCA_INVECE_DI_VENDERE,)),
     regole=(
         Regola(
             id="modello",
@@ -292,7 +277,6 @@ IPAD = Ricerca(
             dove=TITOLO,
             titolo=(richiede(r"i\s*pad", r"\bpro\b"),),
         ),
-        CERCA_INVECE_DI_VENDERE,
         scarta_parole(
             id="air_mini",
             nome="Niente iPad Air e mini",
@@ -367,6 +351,7 @@ PS5 = Ricerca(
         prezzo_max=500,
         recensioni_vinted=6,
         stelle_vinted=4.5,
+        esclusioni=(CERCA_INVECE_DI_VENDERE, SCATOLE_VUOTE, GUASTI),
     ),
     regole=(
         Regola(
@@ -376,15 +361,12 @@ PS5 = Ricerca(
             dove=TITOLO,
             titolo=(richiede(PS5_NOME, r"(\bpro\b|ps\s*5\s*pro\b)"),),   # anche "PS5Pro"
         ),
-        CERCA_INVECE_DI_VENDERE,
         scarta_parole(
             id="altri_modelli",
             nome="Niente PS4, Slim, Portal e VR",
             spiegazione="Scarta gli annunci che nominano altri prodotti PlayStation.",
             parole=["ps4", "ps 4", "playstation 4", "playstation4", "play station 4", "slim", "portal", "vr", "vr2"],
         ),
-        SCATOLE_VUOTE,
-        GUASTI,
         Regola(
             id="accessori",
             nome="Niente accessori da soli",

@@ -20,7 +20,8 @@ create table public.parametri (
     positivi_ebay     numeric(4, 1) not null default 0 check (positivi_ebay between 0 and 100),
     fonti             text[] not null default '{Vinted,Subito,eBay}' check (fonti <@ '{Vinted,Subito,eBay}'),
     -- requisiti ed esclusioni: elenco di {"dove": "titolo" | "descrizione" | "ovunque", "blocchi": [[["…"]]],
-    -- "nome": "…"}, con il nome facoltativo; i blocchi sono spiegati in monitor/parametri.py
+    -- "nome": "…", "id": "…"}. Il nome è facoltativo, l'id c'è solo se viene dai filtri predefiniti (vedi in fondo);
+    -- i blocchi sono spiegati in monitor/parametri.py
     requisiti         jsonb not null default '[]' check (jsonb_typeof(requisiti) = 'array'),
     esclusioni        jsonb not null default '[]' check (jsonb_typeof(esclusioni) = 'array'),
     traduzione        boolean not null default false,  -- cerca le esclusioni anche nel testo tradotto…
@@ -80,3 +81,24 @@ from (values
     ('iPad Pro 11 M4/M5', 2, 150,  500, null,          6, 4.5),
     ('PS5 Pro',           3, 100,  500, 275,           6, 4.5)
 ) as valori;
+
+-- Il modello delle ricerche nuove: la pagina lo mostra in una scheda a parte, il monitor lo ignora. Ogni ricerca
+-- ha una copia dei filtri, con lo stesso id: modificando l'originale, la pagina aggiorna anche le copie.
+insert into public.parametri (ricerca, posizione, attiva, prezzo_min, esclusioni, proprietario)
+select 'Filtri predefiniti', 0, false, 0, '[
+    {"id": "cerco", "dove": "titolo", "nome": "Niente annunci di chi cerca", "blocchi": [[["cerco", "compro"]]]},
+    {"id": "scatola", "dove": "titolo", "nome": "Niente scatole vuote",
+     "blocchi": [[["solo scatola", "scatola vuota", "box vuoto", "box vuota"]]]},
+    {"id": "guaste", "dove": "titolo", "nome": "Niente prodotti guasti",
+     "blocchi": [[["per pezzi", "per ricambi", "non funzionante", "guasto", "guasta", "rotto", "rotta",
+                   "difettoso", "difettosa"]]]}
+]', (select id from auth.users order by created_at limit 1);
+
+-- Le ricerche partono con una copia di quelli che usano già; chi ne aveva spento uno resta senza.
+update public.parametri p set esclusioni = esclusioni || (
+    select coalesce(jsonb_agg(filtro), '[]')
+    from public.parametri modello, jsonb_array_elements(modello.esclusioni) filtro
+    where modello.ricerca = 'Filtri predefiniti'
+        and (filtro ->> 'id' = 'cerco' or p.ricerca = 'PS5 Pro' or p.testi is not null)
+        and filtro ->> 'id' <> all (p.regole_spente || p.regole_eliminate))
+where p.ricerca <> 'Filtri predefiniti';

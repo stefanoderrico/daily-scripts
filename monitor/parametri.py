@@ -92,9 +92,12 @@ def interpreta(righe: list[dict]) -> dict[str, Parametri]:
     return parametri
 
 
-def _condizione(dove: str, blocchi: list | None = None, nome: str = "", parole: list[str] = (),
+def _condizione(dove: str, blocchi: list | None = None, nome: str = "", id: str = "", parole: list[str] = (),
                 in_ordine: bool | None = None) -> Condizione:
-    """Accetta anche i filtri salvati prima che esistessero i blocchi, con un solo elenco di parole."""
+    """Accetta anche i filtri salvati prima che esistessero i blocchi, con un solo elenco di parole.
+
+    L'id serve solo alla pagina, per riconoscere da quale filtro predefinito viene la condizione.
+    """
     if blocchi is None:
         if in_ordine is None:   # parole obbligatorie: ne basta una
             blocchi = [[parole]]
