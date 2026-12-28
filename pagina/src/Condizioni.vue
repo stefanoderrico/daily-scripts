@@ -3,7 +3,7 @@ import { ref } from 'vue'
 import ModuloCondizione from './ModuloCondizione.vue'
 import { LUOGHI, blocchiDi, descrivi, descriviBlocco, uguali } from './condizioni.js'
 
-// Le parole obbligatorie (tipo "requisiti") e quelle da escludere (tipo "esclusioni") si scrivono allo stesso
+// I filtri obbligatori (tipo "requisiti") e quelli di esclusione (tipo "esclusioni") si scrivono allo stesso
 // modo: cambia solo che cosa succede agli annunci in cui si trovano.
 defineProps({ tipo: { type: String, required: true } })
 const condizioni = defineModel({ type: Array, required: true })
@@ -24,8 +24,8 @@ function modifica(nuova) {
 
 <template>
   <p class="nota">
-    {{ tipo === 'esclusioni' ? 'Un annuncio viene scartato se corrisponde ad almeno una di queste.'
-      : 'Un annuncio viene segnalato solo se le rispetta tutte.' }}
+    {{ tipo === 'esclusioni' ? 'Un annuncio viene scartato se corrisponde ad almeno uno di questi.'
+      : 'Un annuncio viene segnalato solo se li rispetta tutti.' }}
   </p>
   <ul v-if="condizioni.length" class="elenco">
     <li v-for="(condizione, indice) in condizioni" :key="indice">

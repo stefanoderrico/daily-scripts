@@ -9,7 +9,7 @@ Le ricerche create dalla pagina non stanno qui ma nella tabella dei parametri, e
 Dopo aver aggiunto o cambiato una regola: python -m monitor --regole, che aggiorna l'elenco della pagina.
 """
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import asdict, dataclass, replace
 from itertools import chain
 
@@ -62,22 +62,25 @@ class Ricerca:
         ignorate = {*self.parametri.regole_spente, *self.parametri.regole_eliminate}
         return [regola for regola in self.regole if fonte in regola.fonti and regola.id not in ignorate]
 
+    @property
+    def _requisiti_tradotti(self) -> bool:
+        return self.parametri.traduzione and self.parametri.traduzione_requisiti
+
     def _aggiunti_titolo(self) -> list[Filtro]:
         """I filtri aggiunti dalla pagina web che leggono solo il titolo."""
         # se vale anche la traduzione, che si chiede più avanti, una parola che manca qui potrebbe trovarsi lì
-        requisiti = () if self.parametri.traduzione else self.parametri.requisiti
+        requisiti = () if self._requisiti_tradotti else self.parametri.requisiti
         return [*(scarta_se_non(requisito) for requisito in requisiti if requisito.dove == "titolo"),
                 *(scarta_se(esclusione) for esclusione in self.parametri.esclusioni if esclusione.dove == "titolo")]
 
     def _aggiunti_descrizione(self) -> list[Filtro]:
-        """Gli altri filtri aggiunti dalla pagina web; con la traduzione, tutti."""
-        tradotto = self.parametri.traduzione
+        """Gli altri filtri aggiunti dalla pagina web, più quelli sul titolo da cercare nella traduzione."""
+        def filtri(scarta: Callable, condizioni: Iterable[Condizione], tradotto: bool) -> list[Filtro]:
+            return [scarta(condizione, tradotto) for condizione in condizioni
+                    if tradotto or condizione.dove != "titolo"]
 
-        def restanti(condizioni: Iterable[Condizione]) -> list[Condizione]:
-            return [condizione for condizione in condizioni if tradotto or condizione.dove != "titolo"]
-
-        return [*(scarta_se_non(requisito, tradotto) for requisito in restanti(self.parametri.requisiti)),
-                *(scarta_se(esclusione, tradotto) for esclusione in restanti(self.parametri.esclusioni))]
+        return [*filtri(scarta_se_non, self.parametri.requisiti, self._requisiti_tradotti),
+                *filtri(scarta_se, self.parametri.esclusioni, self.parametri.traduzione)]
 
     def motivo_titolo(self, annuncio: Annuncio) -> str | None:
         """Perché titolo o prezzo non vanno bene, oppure None."""

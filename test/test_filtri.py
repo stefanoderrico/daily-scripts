@@ -156,7 +156,7 @@ def test_regola_spenta(ricerca, regola, titolo, campi):
 def test_condizioni_nella_traduzione(monkeypatch, campo, dove, scartato, scartato_senza_servizio):
     condizione = Condizione(dove, [[["guasta"]]])
     spenta = replace(PS5, parametri=replace(PS5.parametri, **{campo: (condizione,)}))
-    accesa = replace(spenta, parametri=replace(spenta.parametri, traduzione=True))
+    accesa = replace(spenta, parametri=replace(spenta.parametri, traduzione=True, traduzione_requisiti=True))
     annuncio = {"titolo": "PS5 Pro defekt", "descrizione": "defekt"}
 
     monkeypatch.setattr(filtri, "traduci", lambda testo: (testo.replace("defekt", "guasta"), "de"))
@@ -166,9 +166,18 @@ def test_condizioni_nella_traduzione(monkeypatch, campo, dove, scartato, scartat
     assert bool(motivo(accesa, **annuncio)) is scartato_senza_servizio
 
 
+def test_traduzione_solo_per_le_esclusioni(monkeypatch):
+    monkeypatch.setattr(filtri, "traduci", lambda testo: (testo.replace("defekt", "guasta"), "de"))
+    parametri = replace(PS5.parametri, traduzione=True)
+    guasta = (Condizione("titolo", [[["guasta"]]]),)
+    assert motivo(replace(PS5, parametri=replace(parametri, esclusioni=guasta)), "PS5 Pro defekt")
+    assert motivo(replace(PS5, parametri=replace(parametri, requisiti=guasta)), "PS5 Pro defekt")
+
+
 def test_parola_obbligatoria_assente_anche_dalla_traduzione(monkeypatch):
     monkeypatch.setattr(filtri, "traduci", lambda testo: (testo, "it"))
-    parametri = replace(PS5.parametri, requisiti=(Condizione("titolo", [[["2tb"]]]),), traduzione=True)
+    parametri = replace(PS5.parametri, requisiti=(Condizione("titolo", [[["2tb"]]]),), traduzione=True,
+                        traduzione_requisiti=True)
     assert motivo(replace(PS5, parametri=parametri), "PS5 Pro") == "manca: 2tb"
 
 
