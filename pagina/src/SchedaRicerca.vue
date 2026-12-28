@@ -126,7 +126,14 @@ function ripristina(id) {
 <template>
   <!-- "invalid" scatta anche a scheda chiusa: la si apre per mostrare il campo da correggere -->
   <form class="scheda" @submit.prevent="salva" @invalid.capture="aperta = true">
-    <h2 v-if="nuova">Nuova ricerca</h2>
+    <div v-if="nuova" class="titolo con-nome">
+      <h2>Nuova ricerca</h2>
+      <label>Nome ricerca
+        <input v-model="nome" type="text" maxlength="60" pattern="\s*[^:#\s][^:]*" required
+               title="Non può contenere i due punti né iniziare con #" placeholder="es. PS5 Pro">
+        <span>Compare negli avvisi e diventa il titolo della sezione su Telegram. Poi non si cambia.</span>
+      </label>
+    </div>
     <div v-else class="titolo">
       <button type="button" class="apri" :aria-expanded="aperta" @click="aperta = !aperta">
         <h2>{{ nome }}</h2>
@@ -143,22 +150,17 @@ function ripristina(id) {
 
       <section v-if="valori.testi">
         <h3>Che cosa cercare</h3>
-        <label v-if="nuova">Nome
-          <input v-model="nome" type="text" maxlength="60" pattern="\s*[^:#\s][^:]*" required
-                 title="Non può contenere i due punti né iniziare con #" placeholder="Nintendo Switch OLED">
-          <span>Compare negli avvisi e diventa il titolo della sezione su Telegram. Poi non si cambia.</span>
-        </label>
         <div v-for="(_, indice) in valori.testi" :key="indice" class="campo">
           <label>
-            {{ indice ? 'Oppure' : 'Testo da cercare' }}
+            {{ indice ? 'Oppure' : 'Stringa di ricerca' }}
             <input v-model="valori.testi[indice]" type="text" autocapitalize="none" maxlength="80" :required="!indice"
-                   pattern=".*\S.*" title="Scrivi almeno una parola" placeholder="switch oled">
+                   pattern=".*\S.*" title="Scrivi almeno una parola" placeholder="es. ps5 pro">
           </label>
-          <button v-if="valori.testi.length > 1" type="button" class="testuale" :aria-label="`Togli il testo ${indice + 1}`"
+          <button v-if="valori.testi.length > 1" type="button" class="testuale" :aria-label="`Togli la stringa ${indice + 1}`"
                   @click="valori.testi.splice(indice, 1)">Togli</button>
         </div>
         <button v-if="valori.testi.length < MASSIMO_TESTI" type="button" class="testuale" @click="valori.testi.push('')">
-          + Aggiungi un altro modo di scriverlo
+          + Aggiungi un’altra stringa
         </button>
         <label v-if="suVinted">Categoria su Vinted
           <select v-model="valori.categoria_vinted">
@@ -174,7 +176,7 @@ function ripristina(id) {
           </select>
         </label>
         <p v-if="!nuova" class="nota">
-          Se cambi testo o categoria ricevi i più economici già online, al massimo 20.
+          Se cambi stringa o categoria ricevi i più economici già online, al massimo 20.
         </p>
       </section>
 
