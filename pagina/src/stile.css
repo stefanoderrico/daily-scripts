@@ -28,6 +28,8 @@ h2 { font-size: 1.2rem; }
 h3 { font-size: 1rem; }
 
 header, .titolo, .riga { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 2.75rem; }
+.titolo.con-nome { flex-wrap: wrap; align-items: start; }   /* se non c'è spazio il campo va sotto il titolo */
+.con-nome label { flex: 1 15rem; }
 main, .scheda { display: grid; gap: 1rem; }
 .dettagli { display: grid; gap: 1.75rem; }
 section { display: grid; gap: .75rem; }
