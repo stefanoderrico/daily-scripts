@@ -82,10 +82,11 @@ from (values
     ('PS5 Pro',           3, 100,  500, 275,           6, 4.5)
 ) as valori;
 
--- Il modello delle ricerche nuove: la pagina lo mostra in una scheda a parte, il monitor lo ignora. Ogni ricerca
--- ha una copia dei filtri, con lo stesso id: modificando l'originale, la pagina aggiorna anche le copie.
+-- La riga generale. "attiva" e "fonti" valgono per tutto il monitor: in pausa o no, e quali portali controllare.
+-- I filtri sono il modello delle ricerche nuove, che il monitor ignora: ogni ricerca ne ha una copia, con lo stesso
+-- id, e modificando l'originale la pagina aggiorna anche le copie.
 insert into public.parametri (ricerca, posizione, attiva, prezzo_min, esclusioni, proprietario)
-select 'Filtri predefiniti', 0, false, 0, '[
+select 'Filtri predefiniti', 0, true, 0, '[
     {"id": "cerco", "dove": "titolo", "nome": "Niente annunci di chi cerca", "blocchi": [[["cerco", "compro"]]]},
     {"id": "scatola", "dove": "titolo", "nome": "Niente scatole vuote",
      "blocchi": [[["solo scatola", "scatola vuota", "box vuoto", "box vuota"]]]},

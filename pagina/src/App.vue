@@ -9,7 +9,8 @@ import { supabase } from './supabase.js'
 const MASSIMO_CREATE = 6 // ogni ricerca allunga il controllo, che deve finire in un paio di minuti
 
 const utente = ref(undefined) // undefined: non si sa ancora; null: accesso non fatto
-const MODELLO = 'Filtri predefiniti' // la riga della tabella con i filtri delle ricerche nuove
+// La riga della tabella con i filtri delle ricerche nuove, la pausa del monitor e i portali accesi.
+const MODELLO = 'Filtri predefiniti'
 const ricerche = ref([])
 const modello = ref(null)
 const errore = ref('')
@@ -59,7 +60,7 @@ watch(utente, (id) => id && carica())
     <p v-if="!supabase">Manca il collegamento a Supabase: compila <code>supabase.json</code>.</p>
     <Accesso v-else-if="utente === null" />
     <template v-else-if="utente">
-      <StatoMonitor />
+      <StatoMonitor :generali="modello" @salvati="modello = $event" />
       <p v-if="errore" class="errore" role="alert">
         {{ errore }} <button class="testuale" @click="carica">Riprova</button>
       </p>

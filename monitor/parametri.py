@@ -41,6 +41,11 @@ class Condizione:
         return " + ".join(" → ".join(" / ".join(passo) for passo in blocco) for blocco in self.blocchi)
 
 
+# La riga della tabella che vale per tutto il monitor: "attiva" lo mette in pausa e "fonti" elenca i siti accesi.
+# Contiene anche i filtri predefiniti, che però servono solo alla pagina.
+GENERALI = "Filtri predefiniti"
+
+
 @dataclass(frozen=True)
 class Parametri:
     """I nomi dei campi sono anche quelli delle colonne della tabella."""
