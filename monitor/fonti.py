@@ -52,7 +52,8 @@ class Vinted(Fonte):
     # Nella pagina dei risultati ogni annuncio è un link che contiene un attributo title:
     # <a href="/items/123-slug?referrer=catalog" ...> ... title="Titolo, brand: Apple,
     #   modello: MacBook Pro 2023, condizioni: Ottime, 900.00 €, 945.70 €"
-    ANNUNCIO = re.compile(r'<a href="(/items/(\d+)-[^"?]*)[^"]*"(?:(?!</a>).){0,3000}?title="([^"]*)"', re.S)
+    # Vinted alterna più versioni della pagina: prima di href possono esserci altri attributi.
+    ANNUNCIO = re.compile(r'<a [^>]*?href="(/items/(\d+)-[^"?]*)[^"]*"(?:(?!</a>).){0,3000}?title="([^"]*)"', re.S)
     PREZZO = re.compile(r"(\d+(?:[.,]\d+)?)\s*€")
     PREZZI_FINALI = re.compile(r"(?:, \d+(?:[.,]\d+)?\s*€)+\s*$")
     CAMPO = r", (?:brand|modello|condizioni|taglia):"
