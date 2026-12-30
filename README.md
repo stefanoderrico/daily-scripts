@@ -35,6 +35,9 @@ cerca → già visto? → filtri su titolo e prezzo → scarica la descrizione �
 
 - **Cambiare un prezzo, scegliere i siti o spegnere una ricerca:** dalla pagina web. I valori in `ricerche.py` sono
   solo quelli di partenza.
+- **Mettere in pausa il monitor o spegnere un sito per tutte le ricerche:** dal riquadro in cima alla pagina web.
+  I giri continuano a partire ma finiscono subito. Alla ripresa arrivano gli avvisi degli annunci usciti nel
+  frattempo, se sono ancora fra i primi risultati.
 - **Creare o eliminare una ricerca:** dalla pagina web. Usa le `REGOLE_GENERICHE` di `ricerche.py`, adatte a
   qualsiasi prodotto. Al primo giro segnala i più economici fra gli annunci già online, al massimo 20 divisi fra
   i siti, e memorizza gli altri.

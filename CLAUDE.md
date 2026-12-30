@@ -34,8 +34,9 @@ Il funzionamento, i file e i comandi sono nel [README](README.md): leggilo per p
 
 ## Com'è fatto, in breve
 
-- I filtri predefiniti sono la riga "Filtri predefiniti" della tabella, che il monitor ignora. Ogni ricerca ne ha una
-  copia con lo stesso `id`; quando si modifica l'originale, le copie le aggiorna la pagina (`Predefiniti.vue`).
+- La riga "Filtri predefiniti" della tabella vale per tutto il monitor: `attiva` è la pausa, `fonti` i portali accesi.
+  I suoi filtri invece il monitor li ignora: ogni ricerca ne ha una copia con lo stesso `id`; quando si modifica
+  l'originale, le copie le aggiorna la pagina (`Predefiniti.vue`).
 - Una ricerca creata dalla pagina ha `testi` nella tabella e, in Python, `chat=None`. Ha una memoria sua.
 - I filtri salvati con il vecchio formato (`parole`, `in_ordine`) si leggono ancora, sia in Python sia nella pagina.
 

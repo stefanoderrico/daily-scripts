@@ -5,8 +5,8 @@ import { TIPI, aggiorna } from './condizioni.js'
 import regole from './regole.json'
 import { supabase } from './supabase.js'
 
-// Il modello delle ricerche nuove. È una riga della tabella come le altre, che il monitor ignora: ogni ricerca
-// ne ha una copia, così il monitor legge sempre e solo i filtri della ricerca.
+// Il modello delle ricerche nuove. È una riga della tabella come le altre, di cui il monitor ignora i filtri: ogni
+// ricerca ne ha una copia, così il monitor legge sempre e solo i filtri della ricerca.
 const props = defineProps({ modello: { type: Object, required: true } })
 const emit = defineEmits(['salvati'])
 

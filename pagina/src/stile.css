@@ -37,6 +37,7 @@ header { margin-bottom: .75rem; }
 
 .scheda { padding: 1rem; background: var(--scheda); border: 1px solid var(--bordo); border-radius: .75rem; }
 .stato { gap: .35rem; }
+.stato .riga { padding: 0; }
 .stato ul { display: flex; flex-wrap: wrap; gap: 0 1rem; list-style: none; }
 .stato a { color: var(--accento); font-size: .9rem; justify-self: start; }
 

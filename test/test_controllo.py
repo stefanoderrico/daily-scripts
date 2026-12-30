@@ -208,6 +208,22 @@ def test_portale_spento_e_riacceso(giro, avvisi, sito, pagina):
     assert avvisi == [(3, None)]
 
 
+@pytest.mark.parametrize("spento", [{"attiva": False}, {"fonti": ["Subito", "eBay"]}])
+def test_pausa_e_ripresa(giro, avvisi, sito, pagina, spento):
+    generali = {"ricerca": parametri.GENERALI, "attiva": True, "prezzo_min": 0, "prezzo_max": None,
+                "fonti": ["Vinted", "Subito", "eBay"]}
+    pagina["altre"] = [{**generali, **spento}]
+    giro(macbook(2))
+    sito.testi_cercati.clear()
+    pagina["guasto"] = True   # la pausa resta anche se Supabase non risponde
+    giro(macbook(2))
+    assert sito.testi_cercati == [] and avvisi == []
+    pagina["guasto"] = False
+    pagina["altre"] = [generali]
+    giro(macbook(1), macbook(2))   # la memoria è rimasta: si segnala solo quello uscito durante la pausa
+    assert avvisi == [(2, None)]
+
+
 def nuova_ricerca(**campi):
     """La riga di una ricerca creata dalla pagina web."""
     return {"ricerca": "Mac qualsiasi", "attiva": True, "prezzo_min": 0, "prezzo_max": 5000,

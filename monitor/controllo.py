@@ -46,10 +46,14 @@ class Controllo:
         self.inizio = time.monotonic()
         self.gia_suonato.clear()
         ricerche = ricerche_attive(self.stato)
+        fonti = fonti_accese(self.fonti, self.stato.parametri)
+        if not fonti:
+            ricerche = []
+            riepilogo.append("Monitor in pausa: nessun sito da controllare")
         self.turno_ebay = scegli_turno_ebay(ricerche)
         notifiche.apri_argomenti(ricerche, self.stato.argomenti)
         for ricerca in ricerche:
-            for fonte in self.fonti:
+            for fonte in fonti:
                 testi = self._testi(ricerca, fonte)
                 if not testi:
                     continue
@@ -207,6 +211,18 @@ def ricerche_attive(stato: Stato) -> list[Ricerca]:
                            for fonte in ricerca.parametri.fonti for testo in ricerca.testi_per(fonte)},
         tranne_ricerche={ricerca.nome for ricerca in attive})
     return attive
+
+
+def fonti_accese(fonti: list[Fonte], righe: list[dict]) -> list[Fonte]:
+    """I siti da controllare in questo giro; nessuno se il monitor è in pausa.
+
+    Qui, al contrario di ricerche_attive(), la memoria resta: alla ripresa si segnalano gli annunci usciti
+    nel frattempo.
+    """
+    generali = parametri.interpreta(righe).get(parametri.GENERALI)
+    if generali is None:   # nessun parametro dalla pagina web
+        return fonti
+    return [fonte for fonte in fonti if generali.attiva and fonte.nome in generali.fonti]
 
 
 def scegli_turno_ebay(ricerche: list[Ricerca]) -> tuple[str, str] | None:

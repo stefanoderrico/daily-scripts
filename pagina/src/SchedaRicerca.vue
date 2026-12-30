@@ -4,6 +4,7 @@ import categorie from './categorie.json'
 import Condizioni from './Condizioni.vue'
 import ModuloCondizione from './ModuloCondizione.vue'
 import { TIPI, aggiorna } from './condizioni.js'
+import { FONTI } from './portali.js'
 import regoleDiOgniRicerca from './regole.json' // generato da "python -m monitor --regole"
 import { supabase } from './supabase.js'
 
@@ -11,7 +12,6 @@ import { supabase } from './supabase.js'
 const props = defineProps({ ricerca: { type: Object, default: null }, modello: { type: Object, required: true } })
 const emit = defineEmits(['creata', 'annullata', 'eliminata'])
 
-const FONTI = ['Vinted', 'Subito', 'eBay']
 const MASSIMO_TESTI = 3
 
 // I minimi per i venditori: ogni portale ha i suoi, perché dà informazioni diverse.
