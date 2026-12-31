@@ -57,7 +57,7 @@ async function salva() {
 </script>
 
 <template>
-  <form class="scheda" @submit.prevent="salva">
+  <form class="scheda predefiniti" @submit.prevent="salva">
     <div class="titolo">
       <button type="button" class="apri" :aria-expanded="aperta" @click="aperta = !aperta">
         <h2>{{ modello.ricerca }}</h2>
@@ -86,11 +86,12 @@ async function salva() {
         <p class="nota">Troppo complessi per modificarli da qui: puoi solo scegliere se usarli nelle ricerche nuove.</p>
         <ul class="elenco">
           <li v-for="{ id, nome, spiegazione } in regole['*']" :key="id">
-            <label class="riga">
-              <span><strong>{{ nome }}</strong><span class="nota">{{ spiegazione }}</span></span>
-              <input type="checkbox" role="switch" :checked="!valori.regole_eliminate.includes(id)" :aria-label="nome"
-                     @change="cambiaRegola(id, $event.target.checked)">
-            </label>
+            <input type="checkbox" role="switch" :checked="!valori.regole_eliminate.includes(id)" :aria-label="nome"
+                   @change="cambiaRegola(id, $event.target.checked)">
+            <details>
+              <summary>{{ nome }}</summary>
+              <p>{{ spiegazione }}</p>
+            </details>
           </li>
         </ul>
       </section>

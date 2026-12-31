@@ -66,18 +66,24 @@ const regoleEliminate = computed(() => regole.filter(({ id }) => valori.value.re
 
 const condizioni = computed(() => valori.value.requisiti.length + valori.value.esclusioni.length)
 
+// Il cartellino mostra i valori del modulo: cambia mentre si scrive.
+const prezzo = computed(() => {
+  const { prezzo_min, prezzo_max } = valori.value
+  if (prezzo_max) return `${prezzo_min || 0}–${prezzo_max}\u00a0€`
+  return prezzo_min ? `da ${prezzo_min}\u00a0€` : 'Ogni prezzo'
+})
+
 const riassunto = computed(() => {
-  const { attiva, fonti, prezzo_min, prezzo_max, regole_spente } = valori.value
+  const { attiva, fonti, prezzo_min_vinted, regole_spente } = valori.value
   if (!attiva) return 'Spenta, nessun avviso'
   if (!fonti.length) return 'Nessun portale, nessun avviso'
-  const daMinimo = prezzo_min ? `da ${prezzo_min} €` : 'Qualsiasi prezzo'
   const totale = regoleVisibili.value.length + condizioni.value
   const accesi = totale - regoleVisibili.value.filter(({ id }) => regole_spente.includes(id)).length
   return [
-    prezzo_max ? `${prezzo_min || 0}–${prezzo_max} €` : daMinimo,
-    fonti.length < FONTI.length && fonti.join(' e '),
+    suVinted.value && prezzo_min_vinted && `da ${prezzo_min_vinted} € su Vinted`,
+    fonti.length < FONTI.length && `solo ${fonti.join(' e ')}`,
     accesi === totale ? `${accesi} filtri accesi` : `${accesi} filtri accesi su ${totale}`,
-  ].filter(Boolean).join(' · ')
+  ].filter(Boolean).join(', ')
 })
 
 async function salva() {
@@ -156,10 +162,11 @@ function ripristina(id) {
         <span>Compare negli avvisi e diventa il titolo della sezione su Telegram. Poi non si cambia.</span>
       </label>
     </div>
-    <div v-else class="titolo">
+    <div v-else class="cartellino" :class="{ spento: !valori.attiva }">
       <button type="button" class="apri" :aria-expanded="aperta" @click="aperta = !aperta">
         <h2>{{ nome }}</h2>
-        <span class="nota">{{ riassunto }}</span>
+        <span class="prezzo" :style="{ '--cifre': prezzo.length }">{{ prezzo }}</span>
+        <span class="riassunto">{{ riassunto }}</span>
       </button>
       <input v-model="valori.attiva" type="checkbox" role="switch" :aria-label="`Ricerca ${nome} attiva`">
     </div>
@@ -270,31 +277,25 @@ function ripristina(id) {
         <h3>Filtri integrati</h3>
         <ul class="elenco">
           <li v-for="regola in regoleVisibili" :key="regola.id">
-            <label class="riga">
-              <span>
-                <strong>{{ regola.nome }}</strong>
-                <span class="nota">{{ regola.spiegazione }}</span>
-                <span class="etichette">
-                  <span v-for="campo in regola.dove" :key="campo" class="etichetta">{{ campo }}</span>
-                  <span v-if="regola.fonti.length < FONTI.length" class="etichetta portale">
-                    Solo {{ regola.fonti.join(' e ') }}
-                  </span>
-                </span>
-              </span>
-              <input type="checkbox" role="switch" :checked="!valori.regole_spente.includes(regola.id)"
-                     :aria-label="regola.nome" @change="cambiaRegola('regole_spente', regola.id, !$event.target.checked)">
-            </label>
+            <input type="checkbox" role="switch" :checked="!valori.regole_spente.includes(regola.id)"
+                   :aria-label="regola.nome" @change="cambiaRegola('regole_spente', regola.id, !$event.target.checked)">
             <template v-if="regola.id === inModifica">
               <p class="nota">Dopo la conferma lo trovi tra i filtri di esclusione.</p>
               <ModuloCondizione :iniziale="regola.condizione" class="in-elenco"
                                 @scritta="modificaRegola(regola.id, $event)" @annullata="inModifica = ''" />
             </template>
-            <template v-else>
+            <details v-else>
+              <summary>{{ regola.nome }}</summary>
+              <p>{{ regola.spiegazione }}</p>
+              <p class="nota">
+                Controlla: {{ regola.dove.join(', ').toLowerCase().replace('vinted', 'Vinted') }}.
+                <template v-if="regola.fonti.length < FONTI.length">Solo su {{ regola.fonti.join(' e ') }}.</template>
+              </p>
               <button v-if="regola.condizione" type="button" class="testuale"
                       :aria-label="`Modifica il filtro ${regola.nome}`" @click="inModifica = regola.id">Modifica</button>
               <button type="button" class="testuale" :aria-label="`Elimina il filtro ${regola.nome}`"
                       @click="cambiaRegola('regole_eliminate', regola.id, true)">Elimina</button>
-            </template>
+            </details>
           </li>
         </ul>
         <details v-if="regoleEliminate.length">
