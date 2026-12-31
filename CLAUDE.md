@@ -19,7 +19,9 @@ Il funzionamento, i file e i comandi sono nel [README](README.md): leggilo per p
 - **Il repository è pubblico.** Token e numeri delle chat stanno solo nei secrets di GitHub: mai nel codice, nei log,
   nella tabella o nella pagina. Non chiedere password né chiavi `sb_secret_`.
 - **Non eliminare il ramo `dati`:** contiene la memoria del monitor. Senza, il monitor riparte da zero.
-- **Non rinominare `vinted.yml`:** cron-job.org lo avvia con quel nome.
+- **Non rinominare `vinted.yml`:** Supabase lo avvia con quel nome, tranne quando il monitor è in pausa.
+- **Il token `github_avvio`** sta nel Vault di Supabase: non leggerlo. Quando scade i giri si fermano, tranne quelli di
+  riserva di GitHub. cron-job.org faceva lo stesso lavoro ed è spento, di riserva.
 - **Ordine per la tabella:** prima si aggiungono le colonne su Supabase, poi si unisce la pull request, infine si
   tolgono quelle vecchie. Aggiorna anche `supabase.sql`, con i permessi `grant` per ogni colonna nuova.
 - **I valori in uso sono quelli su Supabase**, non quelli di partenza in `ricerche.py`. Una copia è in

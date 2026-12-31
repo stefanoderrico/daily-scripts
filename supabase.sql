@@ -103,3 +103,26 @@ update public.parametri p set esclusioni = esclusioni || (
         and (filtro ->> 'id' = 'cerco' or p.ricerca = 'PS5 Pro' or p.testi is not null)
         and filtro ->> 'id' <> all (p.regole_spente || p.regole_eliminate))
 where p.ricerca <> 'Filtri predefiniti';
+
+-- Chi avvia i giri: ogni 2 minuti Supabase chiede a GitHub di avviare il workflow, tranne quando il monitor è in pausa.
+-- Prima va salvato nel Vault, con il nome github_avvio, un token di GitHub (vedi README): non scriverlo mai qui.
+create extension pg_cron;
+create extension pg_net with schema extensions;
+
+select cron.schedule('avvia-monitor', '*/2 * * * *', $$
+    select net.http_post(
+        url := 'https://api.github.com/repos/stefanoderrico/daily-scripts/actions/workflows/vinted.yml/dispatches',
+        headers := jsonb_build_object(
+            'Content-Type', 'application/json',
+            'Accept', 'application/vnd.github+json',
+            'Authorization', 'Bearer ' ||
+                (select decrypted_secret from vault.decrypted_secrets where name = 'github_avvio')),
+        body := '{"ref": "main", "inputs": {"riepilogo": "false"}}',
+        timeout_milliseconds := 10000)
+    from public.parametri
+    where ricerca = 'Filtri predefiniti' and attiva
+$$);
+
+-- Ogni notte cancella il registro degli avvii più vecchi di una settimana.
+select cron.schedule('pulisci-registro-avvii', '0 3 * * *',
+    $$delete from cron.job_run_details where end_time < now() - interval '7 days'$$);
