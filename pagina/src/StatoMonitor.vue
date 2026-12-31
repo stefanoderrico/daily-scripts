@@ -9,7 +9,6 @@ const emit = defineEmits(['salvati'])
 
 // Il monitor lo riscrive a ogni giro nel ramo "dati", che è pubblico.
 const INDIRIZZO = 'https://raw.githubusercontent.com/stefanoderrico/daily-scripts/dati/salute.json'
-const ESECUZIONI = 'https://github.com/stefanoderrico/daily-scripts/actions/workflows/vinted.yml'
 const MASSIMO_RITARDO = 20 // minuti: i giri sono ogni 2, ma GitHub può servire una copia vecchia di 5
 
 const salute = ref(null)
@@ -65,17 +64,35 @@ document.addEventListener('visibilitychange', () => document.visibilityState ===
 </script>
 
 <template>
-  <section class="scheda stato" aria-label="Stato del monitor">
-    <label v-if="generali" class="riga">
-      <strong>{{ inPausa ? 'Monitor in pausa' : 'Monitor attivo' }}</strong>
-      <input type="checkbox" role="switch" aria-label="Monitor attivo" :checked="generali.attiva" :disabled="inCorso"
-             @change="cambia({ attiva: $event.target.checked }, $event.target)">
-    </label>
-    <p v-if="inPausa" class="nota">
+  <header class="stato" aria-label="Stato del monitor">
+    <div class="testata">
+      <h1>{{ inPausa ? 'Monitor in pausa' : 'Monitor attivo' }}</h1>
+      <input v-if="generali" type="checkbox" role="switch" aria-label="Monitor attivo" :checked="generali.attiva"
+             :disabled="inCorso" @change="cambia({ attiva: $event.target.checked }, $event.target)">
+    </div>
+
+    <p v-if="inPausa">
       Nessun avviso finché non lo riaccendi. Poi ricevi gli annunci usciti nel frattempo, se sono ancora fra i primi
       risultati.
     </p>
     <template v-else>
+      <p v-if="errore">
+        Stato del monitor non disponibile. <button class="testuale" @click="carica">Riprova</button>
+      </p>
+      <p v-else-if="!salute">Controllo lo stato del monitor…</p>
+      <p v-else-if="fermo && riacceso">Riacceso: il primo controllo parte entro un paio di minuti.</p>
+      <p v-else-if="fermo" class="errore" role="alert">
+        <strong>Il monitor è fermo.</strong> Ultimo controllo: {{ quando(salute.ultimo_controllo) }}.
+      </p>
+      <p v-else>
+        Ultimo controllo {{ minuti < 1 ? 'adesso' : minuti === 1 ? '1 minuto fa' : `${minuti} minuti fa` }}
+      </p>
+      <template v-if="salute && !fermo">
+        <p v-for="[nome, guasto] in guasti" :key="nome" class="errore">
+          {{ nome }} non risponde da: {{ quando(guasto.dal) }}
+        </p>
+      </template>
+
       <div v-if="generali" class="scelte">
         <label v-for="fonte in FONTI" :key="fonte">
           <input type="checkbox" :checked="acceso(fonte)" :disabled="inCorso"
@@ -88,27 +105,5 @@ document.addEventListener('visibilitychange', () => document.visibilityState ===
       </p>
     </template>
     <p v-if="nonSalvato" class="errore" role="alert">Modifica non salvata. Controlla la connessione e riprova.</p>
-
-    <p v-if="errore" class="nota">
-      Stato del monitor non disponibile. <button class="testuale" @click="carica">Riprova</button>
-    </p>
-    <template v-else-if="salute">
-      <template v-if="!inPausa">
-        <p v-if="fermo && riacceso">Riacceso: il primo controllo parte entro un paio di minuti.</p>
-        <p v-else-if="fermo" class="errore" role="alert">
-          <strong>Il monitor è fermo.</strong> Ultimo controllo: {{ quando(salute.ultimo_controllo) }}.
-        </p>
-        <p v-else>
-          Ultimo controllo {{ minuti < 1 ? 'adesso' : minuti === 1 ? '1 minuto fa' : `${minuti} minuti fa` }}
-        </p>
-        <ul v-if="!fermo && guasti.length">
-          <li v-for="[nome, guasto] in guasti" :key="nome" class="errore">
-            ✗ {{ nome }} non risponde da: {{ quando(guasto.dal) }}
-          </li>
-        </ul>
-      </template>
-      <a :href="ESECUZIONI" target="_blank" rel="noopener">Dettagli su GitHub</a>
-    </template>
-    <p v-else class="nota">Controllo lo stato del monitor…</p>
-  </section>
+  </header>
 </template>

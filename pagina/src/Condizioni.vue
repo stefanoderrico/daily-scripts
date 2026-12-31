@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import ModuloCondizione from './ModuloCondizione.vue'
-import { LUOGHI, blocchiDi, descrivi, descriviBlocco, uguali } from './condizioni.js'
+import { blocchiDi, descrivi, descriviBlocco, uguali } from './condizioni.js'
 
 // I filtri obbligatori (tipo "requisiti") e quelli di esclusione (tipo "esclusioni") si scrivono allo stesso
 // modo: cambia solo che cosa succede agli annunci in cui si trovano.
@@ -46,24 +46,20 @@ function modifica(nuova) {
         </p>
         <ModuloCondizione :iniziale="condizione" class="in-elenco" @scritta="modifica" @annullata="inModifica = null" />
       </template>
-      <template v-else>
-        <div class="riga">
-          <span>
-            <strong v-if="condizione.nome">{{ condizione.nome }}</strong>
-            <span v-for="(passi, blocco) in blocchiDi(condizione)" :key="blocco" :class="{ nota: condizione.nome }">
-              {{ blocco ? 'e' : '' }} {{ descriviBlocco(passi) }}
-            </span>
-            <span class="etichette">
-              <span class="etichetta">{{ LUOGHI[condizione.dove] }}</span>
-              <span v-if="predefinita(condizione)" class="etichetta portale">Predefinito</span>
-            </span>
-          </span>
-        </div>
+      <details v-else>
+        <summary>{{ condizione.nome || descrivi(condizione) }}</summary>
+        <p v-for="(passi, blocco) in blocchiDi(condizione)" :key="blocco">
+          {{ blocco ? 'e' : '' }} {{ descriviBlocco(passi) }}
+        </p>
+        <p class="nota">
+          Controlla: {{ condizione.dove === 'ovunque' ? 'titolo e descrizione' : condizione.dove }}.
+          <template v-if="predefinita(condizione)">È un filtro predefinito.</template>
+        </p>
         <button type="button" class="testuale" :aria-label="`Modifica ${condizione.nome || descrivi(condizione)}`"
                 @click="inModifica = condizione">Modifica</button>
         <button type="button" class="testuale" :aria-label="`Elimina ${condizione.nome || descrivi(condizione)}`"
                 @click="condizioni = condizioni.filter((altra) => altra !== condizione)">Elimina</button>
-      </template>
+      </details>
     </li>
   </ul>
   <details v-if="nonUsate.length">

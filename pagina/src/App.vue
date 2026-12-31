@@ -6,6 +6,7 @@ import SchedaRicerca from './SchedaRicerca.vue'
 import StatoMonitor from './StatoMonitor.vue'
 import { supabase } from './supabase.js'
 
+const ESECUZIONI = 'https://github.com/stefanoderrico/daily-scripts/actions/workflows/vinted.yml'
 const MASSIMO_CREATE = 6 // ogni ricerca allunga il controllo, che deve finire in un paio di minuti
 
 const utente = ref(undefined) // undefined: non si sa ancora; null: accesso non fatto
@@ -51,12 +52,8 @@ watch(utente, (id) => id && carica())
 </script>
 
 <template>
-  <header>
-    <h1>Monitor annunci</h1>
-    <button v-if="utente" class="testuale" @click="supabase.auth.signOut({ scope: 'local' })">Esci</button>
-  </header>
-
-  <main>
+  <main :class="{ 'in-pausa': modello?.attiva === false }">
+    <h1 v-if="!utente">Monitor annunci</h1>
     <p v-if="!supabase">Manca il collegamento a Supabase: compila <code>supabase.json</code>.</p>
     <Accesso v-else-if="utente === null" />
     <template v-else-if="utente">
@@ -76,6 +73,10 @@ watch(utente, (id) => id && carica())
         <p v-else class="nota">Puoi creare al massimo {{ MASSIMO_CREATE }} ricerche: per farne un’altra eliminane una.</p>
       </template>
       <Predefiniti v-if="modello" :modello="modello" @salvati="carica" />
+      <footer>
+        <a :href="ESECUZIONI" target="_blank" rel="noopener">Dettagli su GitHub</a>
+        <button class="testuale" @click="supabase.auth.signOut({ scope: 'local' })">Esci</button>
+      </footer>
     </template>
   </main>
 </template>

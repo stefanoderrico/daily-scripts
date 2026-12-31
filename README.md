@@ -35,7 +35,7 @@ cerca → già visto? → filtri su titolo e prezzo → scarica la descrizione �
 
 - **Cambiare un prezzo, scegliere i siti o spegnere una ricerca:** dalla pagina web. I valori in `ricerche.py` sono
   solo quelli di partenza.
-- **Mettere in pausa il monitor o spegnere un sito per tutte le ricerche:** dal riquadro in cima alla pagina web.
+- **Mettere in pausa il monitor o spegnere un sito per tutte le ricerche:** in cima alla pagina web.
   In pausa Supabase non avvia i giri; quelli di riserva di GitHub finiscono subito. Alla ripresa arrivano gli avvisi
   degli annunci usciti nel frattempo, se sono ancora fra i primi risultati.
 - **Creare o eliminare una ricerca:** dalla pagina web. Usa le `REGOLE_GENERICHE` di `ricerche.py`, adatte a
