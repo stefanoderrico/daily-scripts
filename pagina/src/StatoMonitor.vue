@@ -16,6 +16,7 @@ const salute = ref(null)
 const errore = ref(false)
 const nonSalvato = ref(false)
 const inCorso = ref(false)
+const riacceso = ref(false) // da poco, da questa pagina: il primo controllo deve ancora partire
 
 const minuti = computed(() => Math.max(0, Math.round((Date.now() - new Date(salute.value.ultimo_controllo)) / 60000)))
 const fermo = computed(() => minuti.value > MASSIMO_RITARDO)
@@ -48,7 +49,10 @@ async function cambia(riga, interruttore) {
   inCorso.value = false
   nonSalvato.value = Boolean(error)
   if (error) interruttore.checked = !interruttore.checked
-  else emit('salvati', data)
+  else {
+    if ('attiva' in riga) riacceso.value = riga.attiva
+    emit('salvati', data)
+  }
 }
 
 const cambiaFonte = (fonte, interruttore) => cambia({
@@ -90,7 +94,8 @@ document.addEventListener('visibilitychange', () => document.visibilityState ===
     </p>
     <template v-else-if="salute">
       <template v-if="!inPausa">
-        <p v-if="fermo" class="errore" role="alert">
+        <p v-if="fermo && riacceso">Riacceso: il primo controllo parte entro un paio di minuti.</p>
+        <p v-else-if="fermo" class="errore" role="alert">
           <strong>Il monitor è fermo.</strong> Ultimo controllo: {{ quando(salute.ultimo_controllo) }}.
         </p>
         <p v-else>

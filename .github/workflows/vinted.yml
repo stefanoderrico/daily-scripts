@@ -1,15 +1,15 @@
 name: Vinted monitor
 
-# Non rinominare questo file: cron-job.org lo avvia usando il suo nome.
+# Non rinominare questo file: Supabase lo avvia usando il suo nome (vedi in fondo a supabase.sql).
 on:
-  workflow_dispatch:          # avvio da cron-job.org ogni 2 minuti, oppure a mano dalla scheda Actions
+  workflow_dispatch:          # avvio da Supabase ogni 2 minuti, oppure a mano dalla scheda Actions
     inputs:
       riepilogo:
         description: "Manda il riepilogo su Telegram"
         type: boolean
         default: true
   schedule:
-    - cron: "*/5 * * * *"     # riserva, se cron-job.org si ferma (GitHub però ritarda spesso)
+    - cron: "*/5 * * * *"     # riserva, se gli avvii da Supabase si fermano (GitHub però ritarda spesso)
 
 permissions:
   contents: write             # per salvare gli annunci già visti nel ramo "dati"

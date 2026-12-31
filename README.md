@@ -10,7 +10,7 @@ si aggiunge dalla pagina web.
 cerca → già visto? → filtri su titolo e prezzo → scarica la descrizione → altri filtri → avviso
 ```
 
-1. cron-job.org avvia il workflow `vinted.yml` su GitHub Actions, che esegue `python -m monitor`.
+1. Supabase avvia il workflow `vinted.yml` su GitHub Actions, che esegue `python -m monitor`.
 2. Ogni ricerca viene fatta su ogni sito. I filtri più economici vengono prima: la descrizione si
    scarica solo per i pochi annunci nuovi che hanno titolo e prezzo giusti.
 3. Gli annunci esaminati finiscono in `vinted_seen.json` e `vinted_prezzi.json`, che il workflow
@@ -36,8 +36,8 @@ cerca → già visto? → filtri su titolo e prezzo → scarica la descrizione �
 - **Cambiare un prezzo, scegliere i siti o spegnere una ricerca:** dalla pagina web. I valori in `ricerche.py` sono
   solo quelli di partenza.
 - **Mettere in pausa il monitor o spegnere un sito per tutte le ricerche:** dal riquadro in cima alla pagina web.
-  I giri continuano a partire ma finiscono subito. Alla ripresa arrivano gli avvisi degli annunci usciti nel
-  frattempo, se sono ancora fra i primi risultati.
+  In pausa Supabase non avvia i giri; quelli di riserva di GitHub finiscono subito. Alla ripresa arrivano gli avvisi
+  degli annunci usciti nel frattempo, se sono ancora fra i primi risultati.
 - **Creare o eliminare una ricerca:** dalla pagina web. Usa le `REGOLE_GENERICHE` di `ricerche.py`, adatte a
   qualsiasi prodotto. Al primo giro segnala i più economici fra gli annunci già online, al massimo 20 divisi fra
   i siti, e memorizza gli altri.
@@ -85,6 +85,13 @@ in comune. Quelle create dalla pagina usano un solo gruppo con gli argomenti att
 crea una sezione per ogni ricerca. Se il gruppo non è configurato gli avvisi vanno alla chat principale.
 
 Su eBay, che accetta 5000 richieste al giorno, le ricerche create dalla pagina si alternano: una per giro.
+
+## Chi avvia i giri
+
+Un'attività programmata di Supabase (`avvia-monitor`, in fondo a `supabase.sql`) avvia il workflow ogni 2 minuti, se il
+monitor non è in pausa. Usa un token di GitHub limitato a questo repository, con il permesso "Actions: Read and write",
+salvato nel Vault di Supabase con il nome `github_avvio`. Quando scade se ne crea un altro e si sostituisce lì.
+GitHub ha un avvio di riserva, che però parte solo poche volte al giorno.
 
 ## Come sapere se funziona
 

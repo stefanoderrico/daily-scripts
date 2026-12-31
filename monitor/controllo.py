@@ -247,7 +247,7 @@ def pausa(minimo: float, massimo: float) -> None:
 
 
 def avviato_a_mano() -> bool:
-    """Vero con "Run workflow" su GitHub. cron-job.org usa lo stesso avvio, ma con riepilogo=false."""
+    """Vero con "Run workflow" su GitHub. Supabase usa lo stesso avvio, ma con riepilogo=false."""
     return os.getenv("GITHUB_EVENT_NAME") == "workflow_dispatch" and os.getenv("RIEPILOGO") != "false"
 
 
