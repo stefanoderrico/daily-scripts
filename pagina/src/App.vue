@@ -61,17 +61,18 @@ watch(utente, (id) => id && carica())
       <p v-if="errore" class="errore" role="alert">
         {{ errore }} <button class="testuale" @click="carica">Riprova</button>
       </p>
-      <SchedaRicerca v-for="ricerca in ricerche" :key="ricerca.ricerca" :ricerca="ricerca" :modello="modello"
-                     @eliminata="togli" />
-
-      <SchedaRicerca v-if="staCreando" :modello="modello" @creata="aggiungi" @annullata="staCreando = false" />
-      <template v-else-if="ricerche.length">
-        <p v-if="esito" class="esito" role="status">{{ esito }}</p>
-        <button v-if="create < MASSIMO_CREATE" class="secondario" @click="staCreando = true; esito = ''">
+      <div v-if="ricerche.length" class="ricerche">
+        <SchedaRicerca v-for="ricerca in ricerche" :key="ricerca.ricerca" :ricerca="ricerca" :modello="modello"
+                       @eliminata="togli" />
+        <SchedaRicerca v-if="staCreando" :modello="modello" @creata="aggiungi" @annullata="staCreando = false" />
+        <button v-else-if="create < MASSIMO_CREATE" class="secondario" @click="staCreando = true; esito = ''">
           + Nuova ricerca
         </button>
-        <p v-else class="nota">Puoi creare al massimo {{ MASSIMO_CREATE }} ricerche: per farne un’altra eliminane una.</p>
-      </template>
+      </div>
+      <p v-if="esito" class="esito" role="status">{{ esito }}</p>
+      <p v-if="create >= MASSIMO_CREATE" class="nota">
+        Puoi creare al massimo {{ MASSIMO_CREATE }} ricerche: per farne un’altra eliminane una.
+      </p>
       <Predefiniti v-if="modello" :modello="modello" @salvati="carica" />
       <footer>
         <a :href="ESECUZIONI" target="_blank" rel="noopener">Dettagli su GitHub</a>

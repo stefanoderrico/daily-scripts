@@ -57,7 +57,8 @@ function modifica(nuova) {
         </p>
         <button type="button" class="testuale" :aria-label="`Modifica ${condizione.nome || descrivi(condizione)}`"
                 @click="inModifica = condizione">Modifica</button>
-        <button type="button" class="testuale" :aria-label="`Elimina ${condizione.nome || descrivi(condizione)}`"
+        <button type="button" class="testuale pericolo"
+                :aria-label="`Elimina ${condizione.nome || descrivi(condizione)}`"
                 @click="condizioni = condizioni.filter((altra) => altra !== condizione)">Elimina</button>
       </details>
     </li>

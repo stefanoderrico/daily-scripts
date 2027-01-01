@@ -20,6 +20,11 @@ const riacceso = ref(false) // da poco, da questa pagina: il primo controllo dev
 const minuti = computed(() => Math.max(0, Math.round((Date.now() - new Date(salute.value.ultimo_controllo)) / 60000)))
 const fermo = computed(() => minuti.value > MASSIMO_RITARDO)
 const inPausa = computed(() => props.generali?.attiva === false)
+const titolo = computed(() => {
+  if (!props.generali) return 'Monitor annunci'
+  if (inPausa.value) return 'Monitor in pausa'
+  return salute.value && fermo.value && !riacceso.value ? 'Monitor fermo' : 'Monitor attivo'
+})
 const acceso = (nome) => props.generali?.fonti.includes(nome) ?? true
 const guasti = computed(() => Object.entries(salute.value.siti).filter(([nome, guasto]) => guasto && acceso(nome)))
 const spenti = computed(() => FONTI.filter((nome) => !acceso(nome)))
@@ -66,7 +71,7 @@ document.addEventListener('visibilitychange', () => document.visibilityState ===
 <template>
   <header class="stato" aria-label="Stato del monitor">
     <div class="testata">
-      <h1>{{ inPausa ? 'Monitor in pausa' : 'Monitor attivo' }}</h1>
+      <h1>{{ titolo }}</h1>
       <input v-if="generali" type="checkbox" role="switch" aria-label="Monitor attivo" :checked="generali.attiva"
              :disabled="inCorso" @change="cambia({ attiva: $event.target.checked }, $event.target)">
     </div>
@@ -82,14 +87,14 @@ document.addEventListener('visibilitychange', () => document.visibilityState ===
       <p v-else-if="!salute">Controllo lo stato del monitor…</p>
       <p v-else-if="fermo && riacceso">Riacceso: il primo controllo parte entro un paio di minuti.</p>
       <p v-else-if="fermo" class="errore" role="alert">
-        <strong>Il monitor è fermo.</strong> Ultimo controllo: {{ quando(salute.ultimo_controllo) }}.
+        Ultimo controllo: {{ quando(salute.ultimo_controllo) }}. Guarda “Dettagli su GitHub”, in fondo.
       </p>
       <p v-else>
         Ultimo controllo {{ minuti < 1 ? 'adesso' : minuti === 1 ? '1 minuto fa' : `${minuti} minuti fa` }}
       </p>
       <template v-if="salute && !fermo">
         <p v-for="[nome, guasto] in guasti" :key="nome" class="errore">
-          {{ nome }} non risponde da: {{ quando(guasto.dal) }}
+          {{ nome }} non risponde. Primo errore: {{ quando(guasto.dal) }}
         </p>
       </template>
 
