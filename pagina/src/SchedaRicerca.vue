@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import categorie from './categorie.json'
 import Condizioni from './Condizioni.vue'
+import Disegno from './Disegno.vue'
 import ModuloCondizione from './ModuloCondizione.vue'
 import { TIPI, aggiorna } from './condizioni.js'
 import { FONTI } from './portali.js'
@@ -66,7 +67,7 @@ const regoleEliminate = computed(() => regole.filter(({ id }) => valori.value.re
 
 const condizioni = computed(() => valori.value.requisiti.length + valori.value.esclusioni.length)
 
-// Il cartellino mostra i valori del modulo: cambia mentre si scrive.
+// L'intestazione mostra i valori del modulo: cambia mentre si scrive.
 const prezzo = computed(() => {
   const { prezzo_min, prezzo_max } = valori.value
   if (prezzo_max) return `${prezzo_min || 0}–${prezzo_max}\u00a0€`
@@ -82,7 +83,7 @@ const riassunto = computed(() => {
   return [
     suVinted.value && prezzo_min_vinted && `da ${prezzo_min_vinted} € su Vinted`,
     fonti.length < FONTI.length && `solo ${fonti.join(' e ')}`,
-    accesi === totale ? `${accesi} filtri accesi` : `${accesi} filtri accesi su ${totale}`,
+    accesi === totale ? `${accesi} filtri` : `${accesi} filtri su ${totale}`,
   ].filter(Boolean).join(', ')
 })
 
@@ -109,11 +110,27 @@ async function salva() {
   }
 }
 
+// Come gli interruttori in cima alla pagina si salva subito, senza toccare le altre modifiche ancora da salvare.
+async function accendi(interruttore) {
+  const attiva = interruttore.checked
+  inCorso.value = true
+  errore.value = ''
+  const { error } = await supabase.from('parametri').update({ attiva }).eq('ricerca', nome.value).select().single()
+  inCorso.value = false
+  if (error) {
+    interruttore.checked = !attiva
+    errore.value = 'Modifica non salvata. Controlla la connessione e riprova.'
+  } else {
+    salvati.value.attiva = valori.value.attiva = attiva
+  }
+}
+
 function annulla() {
   if (nuova) return emit('annullata')
   valori.value = copia(salvati.value)
   inModifica.value = ''
   errore.value = ''
+  esito.value = ''
 }
 
 async function elimina() {
@@ -162,13 +179,15 @@ function ripristina(id) {
         <span>Compare negli avvisi e diventa il titolo della sezione su Telegram. Poi non si cambia.</span>
       </label>
     </div>
-    <div v-else class="cartellino" :class="{ spento: !valori.attiva }">
+    <div v-else class="intestazione" :class="{ spenta: !valori.attiva }">
       <button type="button" class="apri" :aria-expanded="aperta" @click="aperta = !aperta">
+        <Disegno :nome="nome" />
         <h2>{{ nome }}</h2>
-        <span class="prezzo" :style="{ '--cifre': prezzo.length }">{{ prezzo }}</span>
-        <span class="riassunto">{{ riassunto }}</span>
+        <span class="prezzo">{{ prezzo }}</span>
+        <span class="nota">{{ riassunto }}</span>
       </button>
-      <input v-model="valori.attiva" type="checkbox" role="switch" :aria-label="`Ricerca ${nome} attiva`">
+      <input type="checkbox" role="switch" :checked="valori.attiva" :disabled="inCorso"
+             :aria-label="`Ricerca ${nome} attiva`" @change="accendi($event.target)">
     </div>
 
     <div v-show="aperta" class="dettagli">
@@ -181,15 +200,17 @@ function ripristina(id) {
         <h3>Che cosa cercare</h3>
         <div v-for="(_, indice) in valori.testi" :key="indice" class="campo">
           <label>
-            {{ indice ? 'Oppure' : 'Stringa di ricerca' }}
+            {{ indice ? 'Oppure' : 'Parole da cercare' }}
             <input v-model="valori.testi[indice]" type="text" autocapitalize="none" maxlength="80" :required="!indice"
                    pattern=".*\S.*" title="Scrivi almeno una parola" placeholder="es. ps5 pro">
           </label>
-          <button v-if="valori.testi.length > 1" type="button" class="testuale" :aria-label="`Togli la stringa ${indice + 1}`"
+          <button v-if="valori.testi.length > 1" type="button" class="testuale"
+                  :aria-label="`Togli l’alternativa ${indice + 1}`"
                   @click="valori.testi.splice(indice, 1)">Togli</button>
         </div>
-        <button v-if="valori.testi.length < MASSIMO_TESTI" type="button" class="testuale" @click="valori.testi.push('')">
-          + Aggiungi un’altra stringa
+        <button v-if="valori.testi.length < MASSIMO_TESTI" type="button" class="testuale"
+                @click="valori.testi.push('')">
+          + Aggiungi un’alternativa
         </button>
         <label v-if="suVinted">Categoria su Vinted
           <select v-model="valori.categoria_vinted">
@@ -205,22 +226,7 @@ function ripristina(id) {
           </select>
         </label>
         <p v-if="!nuova" class="nota">
-          Se cambi stringa o categoria ricevi i più economici già online, al massimo 20.
-        </p>
-      </section>
-
-      <section>
-        <h3>Portali</h3>
-        <div class="scelte">
-          <label v-for="fonte in FONTI" :key="fonte">
-            <input type="checkbox" :checked="valori.fonti.includes(fonte)"
-                   @change="cambia('fonti', FONTI, fonte, $event.target.checked)"> {{ fonte }}
-          </label>
-        </div>
-        <p v-if="!valori.fonti.length" class="nota">Senza portali questa ricerca non manda avvisi.</p>
-        <p v-if="valori.testi && valori.fonti.includes('eBay')" class="nota">
-          Su eBay le ricerche create da qui si alternano, una per controllo: se sono molte gli avvisi tardano di
-          qualche minuto.
+          Se cambi parole o categoria ricevi i più economici già online, al massimo 20.
         </p>
       </section>
 
@@ -240,6 +246,21 @@ function ripristina(id) {
           <input :value="valori.prezzo_min_vinted" type="number" inputmode="numeric" min="0" :max="valori.prezzo_max"
                  :placeholder="`${valori.prezzo_min}, come sopra`" @input="cambiaMinimoVinted">
         </label>
+      </section>
+
+      <section>
+        <h3>Portali</h3>
+        <div class="scelte">
+          <label v-for="fonte in FONTI" :key="fonte">
+            <input type="checkbox" :checked="valori.fonti.includes(fonte)"
+                   @change="cambia('fonti', FONTI, fonte, $event.target.checked)"> {{ fonte }}
+          </label>
+        </div>
+        <p v-if="!valori.fonti.length" class="nota">Senza portali questa ricerca non manda avvisi.</p>
+        <p v-if="valori.testi && valori.fonti.includes('eBay')" class="nota">
+          Su eBay le ricerche create da qui si alternano, una per controllo: se sono molte gli avvisi tardano di
+          qualche minuto.
+        </p>
       </section>
 
       <section v-if="valori.testi && valori.fonti.length">
@@ -292,8 +313,9 @@ function ripristina(id) {
                 <template v-if="regola.fonti.length < FONTI.length">Solo su {{ regola.fonti.join(' e ') }}.</template>
               </p>
               <button v-if="regola.condizione" type="button" class="testuale"
-                      :aria-label="`Modifica il filtro ${regola.nome}`" @click="inModifica = regola.id">Modifica</button>
-              <button type="button" class="testuale" :aria-label="`Elimina il filtro ${regola.nome}`"
+                      :aria-label="`Modifica il filtro ${regola.nome}`"
+                      @click="inModifica = regola.id">Modifica</button>
+              <button type="button" class="testuale pericolo" :aria-label="`Elimina il filtro ${regola.nome}`"
                       @click="cambiaRegola('regole_eliminate', regola.id, true)">Elimina</button>
             </details>
           </li>
@@ -346,7 +368,8 @@ function ripristina(id) {
         <div v-else class="nuova">
           <p>Eliminare “{{ nome }}” con tutti i suoi filtri? Non si può annullare.</p>
           <div class="coppia">
-            <button type="button" class="secondario" :disabled="inCorso" @click="daConfermare = false">No, tienila</button>
+            <button type="button" class="secondario" :disabled="inCorso"
+                    @click="daConfermare = false">No, tienila</button>
             <button type="button" class="principale pericolo" :disabled="inCorso" @click="elimina">Elimina</button>
           </div>
         </div>

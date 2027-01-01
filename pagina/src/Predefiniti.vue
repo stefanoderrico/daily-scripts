@@ -28,6 +28,12 @@ function cambiaRegola(id, presente) {
     .filter((altra) => (altra === id ? !presente : valori.value.regole_eliminate.includes(altra)))
 }
 
+function annulla() {
+  valori.value = copia(salvati.value)
+  errore.value = ''
+  esito.value = ''
+}
+
 const scrivi = (ricerca, riga) => supabase.from('parametri').update(riga).eq('ricerca', ricerca).select().single()
   .throwOnError()
 
@@ -57,8 +63,8 @@ async function salva() {
 </script>
 
 <template>
-  <form class="scheda predefiniti" @submit.prevent="salva">
-    <div class="titolo">
+  <form class="scheda" @submit.prevent="salva">
+    <div class="intestazione">
       <button type="button" class="apri" :aria-expanded="aperta" @click="aperta = !aperta">
         <h2>{{ modello.ricerca }}</h2>
         <span class="nota">{{ quanti }} filtri, in ogni ricerca nuova</span>
@@ -99,7 +105,7 @@ async function salva() {
 
     <p v-if="errore" class="errore" role="alert">{{ errore }}</p>
     <div v-if="modificata" class="azioni">
-      <button type="button" class="testuale" :disabled="inCorso" @click="valori = copia(salvati)">Annulla</button>
+      <button type="button" class="testuale" :disabled="inCorso" @click="annulla">Annulla</button>
       <button class="principale" :disabled="inCorso">Salva</button>
     </div>
     <p v-else-if="esito" class="esito" role="status">{{ esito }}</p>
