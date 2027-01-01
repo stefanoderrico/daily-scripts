@@ -8,7 +8,7 @@ const props = defineProps({ generali: { type: Object, default: null } })
 const emit = defineEmits(['salvati'])
 
 // Il monitor lo riscrive a ogni giro nel ramo "dati", che è pubblico.
-const INDIRIZZO = 'https://raw.githubusercontent.com/stefanoderrico/daily-scripts/dati/salute.json'
+const INDIRIZZO = 'https://raw.githubusercontent.com/stefanoderrico/monitor-annunci/dati/salute.json'
 const MASSIMO_RITARDO = 20 // minuti: i giri sono ogni 2, ma GitHub può servire una copia vecchia di 5
 
 const salute = ref(null)

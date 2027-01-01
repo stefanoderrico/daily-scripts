@@ -6,7 +6,7 @@ import SchedaRicerca from './SchedaRicerca.vue'
 import StatoMonitor from './StatoMonitor.vue'
 import { supabase } from './supabase.js'
 
-const ESECUZIONI = 'https://github.com/stefanoderrico/daily-scripts/actions/workflows/vinted.yml'
+const ESECUZIONI = 'https://github.com/stefanoderrico/monitor-annunci/actions/workflows/vinted.yml'
 const MASSIMO_CREATE = 6 // ogni ricerca allunga il controllo, che deve finire in un paio di minuti
 
 const utente = ref(undefined) // undefined: non si sa ancora; null: accesso non fatto

@@ -111,7 +111,7 @@ create extension pg_net with schema extensions;
 
 select cron.schedule('avvia-monitor', '*/2 * * * *', $$
     select net.http_post(
-        url := 'https://api.github.com/repos/stefanoderrico/daily-scripts/actions/workflows/vinted.yml/dispatches',
+        url := 'https://api.github.com/repos/stefanoderrico/monitor-annunci/actions/workflows/vinted.yml/dispatches',
         headers := jsonb_build_object(
             'Content-Type', 'application/json',
             'Accept', 'application/vnd.github+json',
