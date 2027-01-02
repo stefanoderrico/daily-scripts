@@ -1,0 +1,244 @@
+[
+ {
+  "ricerca": "MacBook Pro 16",
+  "posizione": 1,
+  "attiva": true,
+  "prezzo_min": 250,
+  "prezzo_max": 1750,
+  "prezzo_min_vinted": null,
+  "recensioni_vinted": 0,
+  "stelle_vinted": 0.0,
+  "proprietario": "c989b008-3a97-497e-b347-c645c4cbbd0a",
+  "regole_spente": [],
+  "esclusioni": [
+   {
+    "id": "cerco",
+    "dove": "titolo",
+    "nome": "Niente annunci di chi cerca",
+    "blocchi": [
+     [
+      [
+       "cerco",
+       "compro"
+      ]
+     ]
+    ]
+   }
+  ],
+  "fonti": [
+   "Vinted",
+   "Subito",
+   "eBay"
+  ],
+  "requisiti": [],
+  "regole_eliminate": [],
+  "testi": null,
+  "categoria_subito": null,
+  "categoria_vinted": null,
+  "traduzione": false,
+  "traduzione_requisiti": false,
+  "recensioni_subito": 0,
+  "stelle_subito": 0.0,
+  "recensioni_ebay": 0,
+  "positivi_ebay": 0.0
+ },
+ {
+  "ricerca": "iPad Pro 11 M4/M5",
+  "posizione": 2,
+  "attiva": true,
+  "prezzo_min": 150,
+  "prezzo_max": 500,
+  "prezzo_min_vinted": null,
+  "recensioni_vinted": 6,
+  "stelle_vinted": 4.5,
+  "proprietario": "c989b008-3a97-497e-b347-c645c4cbbd0a",
+  "regole_spente": [],
+  "esclusioni": [
+   {
+    "id": "cerco",
+    "dove": "titolo",
+    "nome": "Niente annunci di chi cerca",
+    "blocchi": [
+     [
+      [
+       "cerco",
+       "compro"
+      ]
+     ]
+    ]
+   }
+  ],
+  "fonti": [
+   "Vinted",
+   "Subito",
+   "eBay"
+  ],
+  "requisiti": [],
+  "regole_eliminate": [],
+  "testi": null,
+  "categoria_subito": null,
+  "categoria_vinted": null,
+  "traduzione": false,
+  "traduzione_requisiti": false,
+  "recensioni_subito": 0,
+  "stelle_subito": 0.0,
+  "recensioni_ebay": 0,
+  "positivi_ebay": 0.0
+ },
+ {
+  "ricerca": "PS5 Pro",
+  "posizione": 3,
+  "attiva": true,
+  "prezzo_min": 100,
+  "prezzo_max": 500,
+  "prezzo_min_vinted": 275,
+  "recensioni_vinted": 7,
+  "stelle_vinted": 4.8,
+  "proprietario": "c989b008-3a97-497e-b347-c645c4cbbd0a",
+  "regole_spente": [],
+  "esclusioni": [
+   {
+    "id": "cerco",
+    "dove": "titolo",
+    "nome": "Niente annunci di chi cerca",
+    "blocchi": [
+     [
+      [
+       "cerco",
+       "compro"
+      ]
+     ]
+    ]
+   },
+   {
+    "id": "scatola",
+    "dove": "titolo",
+    "nome": "Niente scatole vuote",
+    "blocchi": [
+     [
+      [
+       "solo scatola",
+       "scatola vuota",
+       "box vuoto",
+       "box vuota"
+      ]
+     ]
+    ]
+   },
+   {
+    "id": "guaste",
+    "dove": "titolo",
+    "nome": "Niente prodotti guasti",
+    "blocchi": [
+     [
+      [
+       "per pezzi",
+       "per ricambi",
+       "non funzionante",
+       "guasto",
+       "guasta",
+       "rotto",
+       "rotta",
+       "difettoso",
+       "difettosa"
+      ]
+     ]
+    ]
+   }
+  ],
+  "fonti": [
+   "Vinted",
+   "Subito",
+   "eBay"
+  ],
+  "requisiti": [],
+  "regole_eliminate": [],
+  "testi": null,
+  "categoria_subito": null,
+  "categoria_vinted": null,
+  "traduzione": false,
+  "traduzione_requisiti": false,
+  "recensioni_subito": 0,
+  "stelle_subito": 0.0,
+  "recensioni_ebay": 0,
+  "positivi_ebay": 0.0
+ },
+ {
+  "ricerca": "Filtri predefiniti",
+  "posizione": 0,
+  "attiva": true,
+  "prezzo_min": 0,
+  "prezzo_max": null,
+  "prezzo_min_vinted": null,
+  "recensioni_vinted": 0,
+  "stelle_vinted": 0.0,
+  "proprietario": "c989b008-3a97-497e-b347-c645c4cbbd0a",
+  "regole_spente": [],
+  "esclusioni": [
+   {
+    "id": "cerco",
+    "dove": "titolo",
+    "nome": "Niente annunci di chi cerca",
+    "blocchi": [
+     [
+      [
+       "cerco",
+       "compro"
+      ]
+     ]
+    ]
+   },
+   {
+    "id": "scatola",
+    "dove": "titolo",
+    "nome": "Niente scatole vuote",
+    "blocchi": [
+     [
+      [
+       "solo scatola",
+       "scatola vuota",
+       "box vuoto",
+       "box vuota"
+      ]
+     ]
+    ]
+   },
+   {
+    "id": "guaste",
+    "dove": "titolo",
+    "nome": "Niente prodotti guasti",
+    "blocchi": [
+     [
+      [
+       "per pezzi",
+       "per ricambi",
+       "non funzionante",
+       "guasto",
+       "guasta",
+       "rotto",
+       "rotta",
+       "difettoso",
+       "difettosa"
+      ]
+     ]
+    ]
+   }
+  ],
+  "fonti": [
+   "Vinted",
+   "Subito",
+   "eBay"
+  ],
+  "requisiti": [],
+  "regole_eliminate": [],
+  "testi": null,
+  "categoria_subito": null,
+  "categoria_vinted": null,
+  "traduzione": false,
+  "traduzione_requisiti": false,
+  "recensioni_subito": 0,
+  "stelle_subito": 0.0,
+  "recensioni_ebay": 0,
+  "positivi_ebay": 0.0
+ }
+]
